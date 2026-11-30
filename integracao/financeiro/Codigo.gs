@@ -753,7 +753,8 @@ function objDe_(cab, linha) {
   const o = {};
   cab.forEach((h, j) => {
     let x = linha[j];
-    if (x instanceof Date) x = h === "Data" ? Utilities.formatDate(x, FUSO, "yyyy-MM-dd") : Utilities.formatDate(x, FUSO, "dd/MM/yyyy HH:mm");
+    if (x instanceof Date) x = h === "Data" ? Utilities.formatDate(x, FUSO, "yyyy-MM-dd")
+      : h === "Hora" ? Utilities.formatDate(x, FUSO, "HH:mm") : Utilities.formatDate(x, FUSO, "dd/MM/yyyy HH:mm");
     o[h] = x === undefined ? "" : typeof x === "number" ? x : String(x);
   });
   return o;
