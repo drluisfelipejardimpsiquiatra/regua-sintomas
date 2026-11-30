@@ -35,13 +35,15 @@ const CATEGORIAS_SAIDA = ["Taxa de sala · infusão", "Aluguel pago com o caixa"
   "Insumos e medicação", "Estacionamento", "Lanche e copa", "Outros"];
 const PAGO_COM = ["Dinheiro do caixa", "Pix", "Cartão", "Descontado do repasse", "Outro"];
 const PRECO_DESC_ALUGUEL = "Sombrio · desconto do aluguel (% das consultas)";
+const PRECO_ALIQ_NF = "Nota fiscal · alíquota do Simples (%)";
 const CAT_INFUSAO = "Taxa de sala · infusão";
 // saem da gaveta mas não são custo novo: o aluguel já está em "Custos fixos"; a retirada é dinheiro do próprio médico
 const CAT_ALUGUEL = "Aluguel pago com o caixa", CAT_RETIRADA = "Retirada pelo Dr. Luis Felipe";
 
 const ABAS = {
   "Lançamentos": ["ID", "Data", "Clínica", "Agendamento V Saúde", "Hora", "Paciente", "Procedimento", "Situação",
-    "Dinheiro", "Pix", "Débito", "Crédito", "Convênio", "Parcelas", "Total", "Observação", "Atualizado em"],
+    "Dinheiro", "Pix", "Débito", "Crédito", "Convênio", "Parcelas", "Total", "Observação", "Atualizado em",
+    "NF", "NF em nome de", "NF valor"],
   "Saídas": ["ID", "Data", "Clínica", "Categoria", "Descrição", "Valor", "Pago com", "Atualizado em"],
   "Fechamentos": ["Data", "Clínica", "Entradas", "Saídas", "Dinheiro esperado na gaveta", "Dinheiro contado",
     "Diferença", "Observação", "Fechado em"],
@@ -75,6 +77,12 @@ function instalar() {
     const pos = cabL.indexOf("Crédito") + 1;
     lsh.insertColumnAfter(pos); lsh.getRange(1, pos + 1).setValue("Convênio").setFontWeight("bold").setBackground("#F0ECDD");
   }
+  // versão nova: nota fiscal no fim da aba Lançamentos
+  const cabL2 = lsh.getRange(1, 1, 1, lsh.getLastColumn()).getValues()[0];
+  if (cabL2.indexOf("NF") < 0) {
+    const ult = cabL2.indexOf("Atualizado em") + 1 || cabL2.length;
+    lsh.getRange(1, ult + 1, 1, 3).setValues([["NF", "NF em nome de", "NF valor"]]).setFontWeight("bold").setBackground("#F0ECDD");
+  }
   // datas como texto (aaaa-mm-dd) para o Google não converter nem trocar o fuso
   ["Lançamentos", "Saídas", "Fechamentos"].forEach(n => ss.getSheetByName(n).getRange("A:B").setNumberFormat("@"));
   ss.getSheetByName("Lançamentos").getRange("I:M").setNumberFormat(MOEDA);
@@ -94,6 +102,7 @@ function instalar() {
     ["Taxa de sala por infusão (custo)", 250],
   ]);
   if (!linhas_("Preços").some(r => r.Item === PRECO_DESC_ALUGUEL)) precos.appendRow([PRECO_DESC_ALUGUEL, 15]);
+  if (!linhas_("Preços").some(r => r.Item === PRECO_ALIQ_NF)) precos.appendRow([PRECO_ALIQ_NF, ""]); // preencha: % efetivo do Simples
   if (!linhas_("Preços").some(r => r.Item === "ECT · repasse do hospital (Unimed)"))
     precos.appendRow(["ECT · repasse do hospital (Unimed)", ""]); // preencha: valor que o hospital repassa por sessão
   const fixos = ss.getSheetByName("Custos fixos");
@@ -267,7 +276,8 @@ function salvarLancamento(k, c, o) {
     const id = alvo ? alvo.ID : novoId_();
     const linha = [id, o.data, nome, String(o.agendamento || ""), String(o.hora || ""), paciente,
       String(o.procedimento || "").slice(0, 80), o.situacao, v["Dinheiro"], v["Pix"], v["Débito"], v["Crédito"], v["Convênio"],
-      parcelas, total, String(o.obs || "").slice(0, 300), agora_()];
+      parcelas, total, String(o.obs || "").slice(0, 300), agora_(),
+      o.nf ? "Sim" : "", o.nf ? String(o.nfNome || paciente).trim().slice(0, 120) : "", o.nf ? (num_(o.nfValor) || total) : ""];
     if (alvo) sh.getRange(alvo._linha, 1, 1, linha.length).setValues([linha]);
     else sh.appendRow(linha);
     return id;
@@ -428,9 +438,10 @@ function painel(k, mes) {
     // taxa de sala: no mínimo infusões × taxa; se o caixa pagou mais (ex.: taxa de ECT), vale o que foi pago
     const taxaDevida = Math.max(r.infusoes * taxa, r.taxaPagaCaixa);
     const saidasOutras = r.saidas - r.taxaPagaCaixa - r.aluguelPagoCaixa - r.retiradas;
-    const custos = saidasOutras + taxaDevida + totFixos;
+    const aliq = num_(precos[PRECO_ALIQ_NF]), impostoNF = Math.round(r.nfTotal * aliq) / 100;
+    const custos = saidasOutras + taxaDevida + totFixos + impostoNF;
     clinicas.push(Object.assign({ cod: cod, local: C.local, nome: C.nome }, r, {
-      fixos: fx, totFixos: totFixos, taxaDevida: taxaDevida, taxaPorInfusao: taxa,
+      fixos: fx, totFixos: totFixos, taxaDevida: taxaDevida, taxaPorInfusao: taxa, aliquotaNF: aliq || null, impostoNF: impostoNF,
       saidasOutras: saidasOutras, custos: custos, resultado: r.entradas - custos,
     }));
     // pendências: agenda do V Saúde até hoje sem lançamento
@@ -494,7 +505,7 @@ function resumoClinica_(nome, mes, comEstimado) {
   const formas = {}; FORMAS.forEach(f => { formas[f] = 0; });
   const dias = {};
   const d = x => dias[x] || (dias[x] = { data: x, entradas: 0, saidas: 0, atendimentos: 0, faltas: 0 });
-  let atend = 0, infus = 0, faltas = 0, cortesias = 0, aReceber = 0;
+  let atend = 0, infus = 0, faltas = 0, cortesias = 0, aReceber = 0, nfQtd = 0, nfTotal = 0;
   lanc.forEach(l => {
     FORMAS.forEach(f => { formas[f] += l.valores[f]; });
     const D = d(l.data); D.entradas += l.total;
@@ -502,6 +513,7 @@ function resumoClinica_(nome, mes, comEstimado) {
     if (l.situacao === "Faltou") { faltas++; D.faltas++; }
     if (l.situacao === "Cortesia") cortesias++;
     if (l.situacao === "Pagar depois") aReceber++;
+    if (l.nf) { nfQtd++; nfTotal += l.nfValor || l.total; }
   });
   // estimativa pela agenda (só no painel do médico): entra como forma "Estimado pela agenda"
   let estimado = 0, nEst = 0;
@@ -519,7 +531,7 @@ function resumoClinica_(nome, mes, comEstimado) {
   });
   const lista = Object.keys(dias).sort().map(x => Object.assign(dias[x], { fechado: !!fech[x], diferenca: fech[x] ? fech[x].diferenca : null }));
   return { entradas: FORMAS.reduce((s, f) => s + formas[f], 0) + estimado, formas: formas, estimado: estimado, nEstimado: nEst, atendimentos: atend, infusoes: infus, faltas: faltas,
-    cortesias: cortesias, aReceber: aReceber, saidas: saidas, taxaPagaCaixa: taxaPaga, aluguelPagoCaixa: aluguelCaixa, retiradas: retiradas, saidasPorCategoria: porCat, dias: lista, lista: lanc };
+    cortesias: cortesias, aReceber: aReceber, nfQtd: nfQtd, nfTotal: nfTotal, saidas: saidas, taxaPagaCaixa: taxaPaga, aluguelPagoCaixa: aluguelCaixa, retiradas: retiradas, saidasPorCategoria: porCat, dias: lista, lista: lanc };
 }
 
 const FORMA_EST = "Estimado pela agenda";
@@ -751,7 +763,8 @@ function lancOut_(r) {
   const valores = {}; FORMAS.forEach(f => { valores[f] = num_(r[f]); });
   return { id: r.ID, data: r.Data, agendamento: String(r["Agendamento V Saúde"] || ""), hora: String(r.Hora || ""), paciente: r.Paciente,
     procedimento: r.Procedimento, situacao: r["Situação"], valores: valores, parcelas: r.Parcelas === "" ? "" : Number(r.Parcelas),
-    total: FORMAS.reduce((s, f) => s + valores[f], 0), obs: r["Observação"] };
+    total: FORMAS.reduce((s, f) => s + valores[f], 0), obs: r["Observação"],
+    nf: r.NF === "Sim", nfNome: String(r["NF em nome de"] || ""), nfValor: num_(r["NF valor"]) };
 }
 
 function saidaOut_(r) {

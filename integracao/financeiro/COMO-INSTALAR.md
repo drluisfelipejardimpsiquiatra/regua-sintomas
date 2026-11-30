@@ -150,3 +150,11 @@ lança pelo "+ Paciente fora da agenda". Se a grade mudar de vez, ajuste `GRADE`
 Cada secretária vê e lança só os **últimos 21 dias** (constante `JANELA_DIAS`): o dia a dia e a aba "Últimos 21 dias"
 (no lugar de "Mês"). Datas mais antigas são barradas no servidor, inclusive para lançar, excluir ou fechar o caixa.
 O médico continua vendo tudo, de qualquer mês, no painel e no caixa de cada clínica.
+
+## Nota fiscal e imposto do Simples
+No lançamento do paciente (Atendido ou Pago antes) há "Sem nota / Com nota fiscal". Com nota, informe em nome de quem
+foi emitida (vem o nome do paciente) e o valor (em branco = valor pago). Ficam nas colunas NF, NF em nome de e NF valor
+da aba Lançamentos, e o caixa mostra a etiqueta "NF".
+O painel calcula o imposto do Simples Nacional = soma das notas do mês × a alíquota em Preços
+("Nota fiscal · alíquota do Simples (%)") e soma nos custos da clínica. Preencha com a alíquota efetiva que o contador informa.
+A taxa de sala do hospital é lançada no próprio paciente de infusão de escetamina (botão "+ Taxa de sala").

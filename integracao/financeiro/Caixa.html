@@ -46,7 +46,7 @@ const PROCS = ["Consulta", "Consulta 1ª vez", "Consulta online", "Infusão de e
 let D = null, ED = null, TX = null, ocupado = false;
 // taxa de sala (hospital) de cada infusão ou ECT, lançada no próprio paciente
 const CAT_TAXA = "Taxa de sala · infusão";
-const ehTaxa = (proc) => /infus|cetamin|\bECT\b/i.test(proc || "");
+const ehTaxa = (proc) => /infus|cetamin/i.test(proc || "");
 const taxasDe = (nome) => D.saidas.filter((s) => s.categoria === CAT_TAXA && (s.descricao || "").indexOf(nome) >= 0);
 function blocoTaxa(key, nome) {
   const ja = taxasDe(nome);
@@ -84,6 +84,9 @@ function itens() {
 }
 function chipLanc(l) {
   if (!l) return "";
+  return chipLanc0(l) + (l.nf ? ' <span class="chip c-neu" title="nota fiscal em nome de ' + esc(l.nfNome) + '">NF</span>' : "");
+}
+function chipLanc0(l) {
   if (l.situacao === "Atendido") {
     const fs = D.formas.filter((f) => l.valores[f] > 0).map((f) => f === "Crédito" && l.parcelas > 1 ? "Crédito " + l.parcelas + "x" : f);
     return '<span class="chip ' + (l.total > 0 ? "c-ok" : "c-mid") + '">' + (l.total > 0 ? R$(l.total) + " · " + fs.join(" + ") : "Atendido sem valor") + "</span>";
@@ -126,12 +129,13 @@ function preco(proc, forma) {
   return P["Consulta · Pix ou dinheiro"] || 0;
 }
 function abrir(key) {
-  if (key === "novo") { ED = { key: "novo", manual: true, paciente: "", procedimento: "Consulta", situacao: "Atendido", sel: {}, val: {}, parcelas: 1, obs: "" }; render(); return; }
+  if (key === "novo") { ED = { key: "novo", manual: true, paciente: "", procedimento: "Consulta", situacao: "Atendido", sel: {}, val: {}, parcelas: 1, obs: "", nf: false, nfNome: "", nfValor: "" }; render(); return; }
   const x = itens().find((i) => i.key === key); if (!x) return;
   const l = x.l, a = x.ag;
   ED = { key: key, id: l ? l.id : "", agendamento: a ? a.id : (l ? l.agendamento : ""), hora: a ? a.hora : (l ? l.hora : ""), manual: !a,
     paciente: a ? a.paciente : l.paciente, procedimento: a ? a.procedimento : l.procedimento,
-    situacao: l ? l.situacao : (a && a.status === 6 ? "Faltou" : "Atendido"), sel: {}, val: {}, parcelas: (l && l.parcelas) || 1, obs: l ? l.obs : "" };
+    situacao: l ? l.situacao : (a && a.status === 6 ? "Faltou" : "Atendido"), sel: {}, val: {}, parcelas: (l && l.parcelas) || 1, obs: l ? l.obs : "",
+    nf: !!(l && l.nf), nfNome: (l && l.nfNome) || "", nfValor: l && l.nfValor ? fmtIn(l.nfValor) : "" };
   if (l) D.formas.forEach((f) => { if (l.valores[f] > 0) { ED.sel[f] = true; ED.val[f] = fmtIn(l.valores[f]); } });
   render();
   const el = document.querySelector('[data-key="' + key + '"]'); if (el) el.scrollIntoView({ block: "nearest", behavior: "smooth" });
@@ -154,6 +158,11 @@ function editor() {
     if (desc && !/infus|escetamin|cetamin/i.test(e.procedimento || "")) h += '<button type="button" class="lnk" id="eDesc" style="color:var(--brand)">Usar valor com desconto (' + R$(desc) + ")</button>";
   } else if (e.situacao === "Pagar depois") h += '<p class="muted">Fica como “a receber” no controle. Quando o paciente pagar, volte aqui, marque “Atendido” e informe o valor.</p>';
   else if (e.situacao === "Pago antes") h += '<p class="muted">Use só se o valor JÁ foi lançado no dia em que o paciente pagou. Se ainda não foi lançado em lugar nenhum, marque “Atendido” com o valor e escreva na observação “pago em dd/mm”.</p>';
+  if (pagando || e.situacao === "Pago antes") {
+    h += '<label class="l">Nota fiscal</label><div class="opts"><button type="button" data-nf="0" class="' + (e.nf ? "" : "on") + '">Sem nota</button><button type="button" data-nf="1" class="' + (e.nf ? "on" : "") + '">Com nota fiscal</button></div>';
+    if (e.nf) h += '<label class="l">Nota emitida em nome de</label><input class="f" id="eNfNome" maxlength="120" value="' + esc(e.nfNome || e.paciente || "") + '" placeholder="Nome de quem recebeu a nota">' +
+      '<label class="l">Valor da nota</label><input class="f" id="eNfVal" inputmode="decimal" value="' + esc(e.nfValor) + '" placeholder="Em branco = valor pago">';
+  }
   h += '<label class="l">Observação (opcional)</label><textarea class="f" id="eObs" maxlength="300">' + esc(e.obs || "") + "</textarea>";
   h += '<div class="acoes"><button class="btn" id="eSalvar">Salvar</button><button class="lnk" id="eCanc">cancelar</button>' + (e.id ? '<button class="lnk" id="eExc">excluir</button>' : "") + "</div></div>";
   return h;
@@ -164,11 +173,14 @@ function lerEditor() {
   if ($("eProc")) ED.procedimento = $("eProc").value;
   if ($("eObs")) ED.obs = $("eObs").value;
   if ($("eParc")) ED.parcelas = +$("eParc").value;
+  if ($("eNfNome")) ED.nfNome = $("eNfNome").value;
+  if ($("eNfVal")) ED.nfValor = $("eNfVal").value;
   document.querySelectorAll("[data-val]").forEach((i) => { ED.val[i.dataset.val] = i.value; });
 }
 async function salvar() {
   lerEditor();
-  const e = ED, o = { id: e.id, data: D.data, agendamento: e.agendamento || "", hora: e.hora || "", paciente: e.paciente, procedimento: e.procedimento, situacao: e.situacao, parcelas: e.parcelas, obs: e.obs };
+  const e = ED, o = { id: e.id, data: D.data, agendamento: e.agendamento || "", hora: e.hora || "", paciente: e.paciente, procedimento: e.procedimento, situacao: e.situacao, parcelas: e.parcelas, obs: e.obs,
+    nf: e.nf && (e.situacao === "Atendido" || e.situacao === "Pago antes"), nfNome: e.nfNome || e.paciente, nfValor: num(e.nfValor) };
   let total = 0;
   if (e.situacao === "Atendido") D.formas.forEach((f) => { o[f] = e.sel[f] ? num(e.val[f]) : 0; total += o[f]; });
   if (e.situacao === "Atendido" && !total && !confirm("Atendido sem valor nenhum. Salvar assim mesmo?")) return;
@@ -271,6 +283,7 @@ document.addEventListener("click", (ev) => {
     enviar("salvarSaida", { data: D.data, categoria: CAT_TAXA, valor: v, descricao: "Taxa de sala · " + nome, pagoCom: pago }); return;
   }
   if (t.dataset.sit) { lerEditor(); ED.situacao = t.dataset.sit; render(); return; }
+  if (t.dataset.nf) { lerEditor(); ED.nf = t.dataset.nf === "1"; render(); return; }
   if (t.dataset.forma) {
     lerEditor(); const f = t.dataset.forma; ED.sel[f] = !ED.sel[f];
     const marcadas = D.formas.filter((x) => ED.sel[x]);
