@@ -57,7 +57,7 @@ const ctx = {
   SpreadsheetApp: { getActiveSpreadsheet: () => ({ getSheets: () => [planilha], getSheetByName: (n) => (n === "Links" ? abaLinks : null), getUrl: () => "https://docs.google.com/spreadsheets/d/" + (dados.planilhaId || "") }) },
   Session: { getEffectiveUser: () => ({ getEmail: () => "medico" }) },
   MailApp: { sendEmail: (para, assunto, texto) => saida.emails.push({ assunto, texto }) },
-  PropertiesService: { getScriptProperties: () => ({ getProperty: () => "injetada-pelo-ambiente" }) },
+  PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => (k === "VSAUDE_API_KEY" ? "injetada-pelo-ambiente" : null) }) },
   Utilities: { formatDate: fmt },
   HtmlService: { createHtmlOutput: (html) => ({ getAs: () => ({ setName: (nome) => {
     const h = path.join(tmp, "doc.html"), pdf = path.join(tmp, Date.now() + ".pdf");

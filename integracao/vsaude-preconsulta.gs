@@ -1,8 +1,9 @@
 /**
  * Pré-consulta → prontuário do V Saúde
  * ------------------------------------
- * Roda dentro da planilha "Pré-consulta por voz · recebimento (respostas)".
- * A cada resposta enviada pela página de pré-consulta:
+ * Roda dentro da planilha "Pré-consulta por voz · recebimento (respostas)" e cuida também da planilha da
+ * pré-consulta de ADULTO (formulário oficial 10/2026), que tem uma coluna por pergunta.
+ * A cada resposta (dos apps, de criança/idoso ou de adulto), na hora em que chega:
  *   1. lê o CPF do cabeçalho;
  *   2. procura o paciente no V Saúde pelo CPF;
  *   3. gera um PDF organizado e anexa na pasta de Arquivos do paciente;
@@ -17,19 +18,23 @@ const VS_BASE = "https://public-api.vsaude.com.br/api/services/app";
 const PASTA_RAIZ = "00000000-0000-0000-0000-000000000000";
 const COL_STATUS = "Status V Saúde";
 const FREQ = ["Nada", "Muito leve", "Leve", "Moderado", "Grave"];
+const PLANILHA_ADULTO = "132yfozCIDlIwFkHxvQLqLS_M6YEdGRW_A1O7g31HtsI"; // "Questionário de pré-consulta: (respostas)"
+const INICIO = new Date("2026-11-25T00:00:00-03:00"); // respostas anteriores (testes) nunca são processadas
 
 // ===================== GATILHOS =====================
 
 /** Rodar UMA vez, pelo menu Executar, depois de guardar a chave da API. */
 function instalar() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  ScriptApp.getProjectTriggers().forEach(t => ScriptApp.deleteTrigger(t));
-  ScriptApp.newTrigger("aoReceberResposta").forSpreadsheet(ss).onFormSubmit().create();
-  ScriptApp.newTrigger("reprocessarPendentes").timeBased().everyHours(1).create();
-  colunaStatus_();
   if (!chave_()) throw new Error("Falta guardar a chave: Configurações do projeto → Propriedades do script → VSAUDE_API_KEY");
   vs_("POST", "/HealthCareUnitService/GetAll", {}); // testa a chave
-  Logger.log("Instalado. A chave do V Saúde funciona.");
+  PropertiesService.getScriptProperties().setProperty("PLANILHA_RECEBIMENTO", ss.getId());
+  ScriptApp.getProjectTriggers().forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger("aoReceberResposta").forSpreadsheet(ss).onFormSubmit().create();
+  ScriptApp.newTrigger("aoReceberAdulto").forSpreadsheet(SpreadsheetApp.openById(PLANILHA_ADULTO)).onFormSubmit().create();
+  ScriptApp.newTrigger("reprocessarPendentes").timeBased().everyHours(1).create();
+  colunaStatus_(aba_()); colunaStatus_(abaAdulto_());
+  Logger.log("Instalado. A chave do V Saúde funciona e as duas planilhas (recebimento e adulto) estão ligadas.");
 }
 
 function aoReceberResposta(e) {
@@ -37,24 +42,38 @@ function aoReceberResposta(e) {
   try { processarLinha_(e.range.getRow()); } finally { lock.releaseLock(); }
 }
 
-/** Tenta de novo as linhas ainda não anexadas (roda a cada hora). */
+function aoReceberAdulto(e) {
+  const lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try { processarLinha_(e.range.getRow(), false, true); } finally { lock.releaseLock(); }
+}
+
+/** Tenta de novo as linhas ainda não anexadas, das duas planilhas (roda a cada hora). */
 function reprocessarPendentes() {
   const lock = LockService.getScriptLock(); if (!lock.tryLock(1000)) return;
   try {
-    const sh = aba_(), col = colunaStatus_(), n = sh.getLastRow();
-    for (let r = 2; r <= n; r++) {
-      const st = String(sh.getRange(r, col).getValue());
-      if (!st.startsWith("✅") && !st.startsWith("⛔")) processarLinha_(r, true);
-    }
+    [[aba_(), false], [abaAdulto_(), true]].forEach(([sh, adulto]) => {
+      const col = colunaStatus_(sh), n = sh.getLastRow(); if (n < 2) return;
+      const datas = sh.getRange(2, 1, n - 1, 1).getValues(), sts = sh.getRange(2, col, n - 1, 1).getValues();
+      for (let r = 2; r <= n; r++) {
+        const st = String(sts[r - 2][0]), q = datas[r - 2][0];
+        if (st.startsWith("✅") || st.startsWith("⛔") || !ehData_(q) || q < INICIO) continue;
+        processarLinha_(r, st.startsWith("⚠"), adulto);
+      }
+    });
   } finally { lock.releaseLock(); }
 }
 
 // ===================== PROCESSAMENTO =====================
 
-function processarLinha_(linha, silencioso) {
-  const sh = aba_(), col = colunaStatus_();
-  const [quando, cab, corpo] = sh.getRange(linha, 1, 1, 3).getValues()[0];
+function processarLinha_(linha, silencioso, adulto) {
+  const sh = adulto ? abaAdulto_() : aba_(), col = colunaStatus_(sh);
+  let quando, cab, corpo;
+  if (adulto) { // uma coluna por pergunta: converte no mesmo texto organizado dos outros questionários
+    const ult = sh.getLastColumn(), t = adultoTexto_(sh.getRange(1, 1, 1, ult).getDisplayValues()[0], sh.getRange(linha, 1, 1, ult).getDisplayValues()[0]);
+    quando = sh.getRange(linha, 1).getValue(); cab = t.cabecalho; corpo = t.corpo;
+  } else [quando, cab, corpo] = sh.getRange(linha, 1, 1, 3).getValues()[0];
   if (!cab || !corpo) return;
+  if (ehData_(quando) && quando < INICIO) return;
   const status = msg => sh.getRange(linha, col).setValue(msg);
   try {
     const d = interpretar(String(cab), String(corpo));
@@ -71,12 +90,12 @@ function processarLinha_(linha, silencioso) {
       const msg = "⚠ " + loc.erro;
       const anterior = String(sh.getRange(linha, col).getValue());
       status(msg + " · tentando de hora em hora");
-      if (!silencioso || !anterior.startsWith("⚠")) avisar_(d, msg, linha);
+      if (!silencioso || !anterior.startsWith("⚠")) avisar_(d, msg, linha, adulto);
       return;
     }
     const p = loc.p;
-    if (d.roteiro === "PHQ-9") d.historico = historicoHumor_(sh, d.cpf, d.nome, linha, d.codigo);
-    if (d.roteiro === "Y-BOCS") d.historico = historicoYbocs_(sh, d.cpf, d.nome, linha, d.codigo);
+    if (d.roteiro === "PHQ-9") d.historico = historicoHumor_(aba_(), d.cpf, d.nome, linha, d.codigo);
+    if (d.roteiro === "Y-BOCS") d.historico = historicoYbocs_(aba_(), d.cpf, d.nome, linha, d.codigo);
     d.vsaude = { id: p.id, numero: p.sequentialNumber, nome: p.name, via: loc.via };
     const data = Utilities.formatDate(ehData_(quando) ? quando : new Date(), "America/Sao_Paulo", "dd-MM-yyyy");
     const nomeArq = `${{ "DIVA-5": "DIVA-5 (TDAH)", "PHQ-9": "PHQ-9 (depressão)", "Y-BOCS": "Y-BOCS (TOC)" }[d.roteiro] || "Pré-consulta"} – ${data}.pdf`;
@@ -85,8 +104,135 @@ function processarLinha_(linha, silencioso) {
     status(`✅ Anexado em ${Utilities.formatDate(new Date(), "America/Sao_Paulo", "dd/MM HH:mm")} · ${p.sequentialNumber ? "paciente nº " + p.sequentialNumber + " · " : ""}localizado pelo ${loc.via}${loc.obs ? " · " + loc.obs : ""}`);
   } catch (err) {
     status("⚠ Erro: " + String(err.message || err).slice(0, 180) + " · tentando de hora em hora");
-    if (!silencioso) avisar_(null, String(err.message || err), linha);
+    if (!silencioso) avisar_(null, String(err.message || err), linha, adulto);
   }
+}
+
+// ===================== PRÉ-CONSULTA DE ADULTO (formulário oficial) =====================
+// Mesmo conversor de integracao/nuvem/adulto.js: cada linha (uma coluna por pergunta) vira o texto organizado
+// "[Adulto] nome · CPF ..." + seções "## ...", que segue o mesmo caminho dos outros questionários.
+function adultoTexto_(cabecalhoLinha, vals) {
+  const dados = { cabecalho: cabecalhoLinha };
+  const norm = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
+  const cab = dados.cabecalho.map(norm);
+
+  // Coluna → índice, pelo início do título da pergunta (títulos repetidos de versões antigas: vale o primeiro preenchido).
+  const colunas = (inicio) => { const k = norm(inicio); return cab.map((h, i) => (h.startsWith(k) ? i : -1)).filter((i) => i >= 0); };
+  const valor = (vals, inicio) => { for (const i of colunas(inicio)) { const v = String(vals[i] == null ? "" : vals[i]).trim(); if (v) return v; } return ""; };
+
+  const FREQ = { "nada": "Nada", "muito leve": "Muito leve", "leve": "Leve", "moderado": "Moderado", "grave": "Grave" };
+  const curtoFreq = (v) => { const k = norm(v).replace(/\s*\(.*$/, ""); return FREQ[k] || (v ? v : "—"); };
+
+  // [rótulo no PDF, início do título da coluna]
+  const SECOES = [
+    ["Identificação", [
+      ["Nome completo", "Identificação (Nome do Paciente)"], ["CPF", "CPF"], ["Data de nascimento", "Data de nascimento"],
+      ["Celular com DDD", "Telefone celular"], ["Endereço", "Endereço completo com CEP"], ["Local de nascimento", "Informações gerais"],
+      ["Onde e com quem mora", "Em que cidade mora?"], ["Escolaridade", "Qual sua escolaridade?"], ["Ocupação", "Qual a sua ocupação?"],
+      ["Religião", "Você pratica alguma religião?"], ["Peso e altura", "Saúde atual"]]],
+    ["O que te traz à consulta", [
+      ["Motivo", "Por favor descreva o principal motivo"], ["Há quanto tempo e o que já tentou", "Há quanto tempo isso acontece?"],
+      ["Se nada mudar em 6 meses", "Se nada mudar nos próximos 6 meses"]]],
+    ["Como isso afeta sua vida", [["Áreas", "Em quais áreas da sua vida"], ["Quanto atrapalha (0–10)", "De 0 a 10, quanto isso tem atrapalhado"]]],
+    ["Nas últimas 2 semanas", [
+      ["Pouco interesse ou prazer em fazer as coisas", "Durante as DUAS (2) SEMANAS"],
+      ["Sentiu-se desanimado(a), deprimido(a) ou sem esperança", "Sentiu-se desanimado"],
+      ["Sentiu-se mais irritado(a), mal-humorado(a) ou zangado(a) do que o usual", "Sentiu-se mais irritado"],
+      ["Dormiu menos do que o usual, mas ainda com muita energia", "Dormiu menos do que o usual"],
+      ["Começou muito mais projetos do que o usual ou fez coisas mais arriscadas", "Iniciou muito mais projetos"],
+      ["Sentiu-se nervoso(a), ansioso(a), assustado(a), preocupado(a) ou tenso(a)", "Sentiu-se nervoso"],
+      ["Sentiu pânico ou se sentiu amedrontado(a)", "Sentiu pânico"],
+      ["Evitou situações que te deixam ansioso(a)", "Evitou situações"],
+      ["Dores sem explicação (cabeça, costas, articulações, barriga, pernas)", "Dores e sofrimento sem explicação"],
+      ["Sentiu que suas doenças não estão sendo levadas a sério", "Sentimento de que suas doenças"],
+      ["Pensamentos de ferir a si mesmo(a)", "Pensamentos de ferir a si mesmo"],
+      ["Ouviu coisas que outras pessoas não ouviam, como vozes", "Ouviu coisas que outras pessoas"],
+      ["Sentiu que alguém podia ouvir seus pensamentos, ou que você ouvia os pensamentos de outra pessoa", "Sentiu que alguém podia ouvir"],
+      ["Problemas com o sono", "Problemas com o sono"],
+      ["Problemas de memória ou para se localizar (ex.: achar o caminho de casa)", "Problemas com a memória"],
+      ["Pensamentos, impulsos ou imagens desagradáveis que voltam repetidamente", "Pensamentos, impulsos ou imagens"],
+      ["Sentiu-se obrigado(a) a repetir certos comportamentos ou pensamentos", "Sentiu-se compelido"],
+      ["Sentiu-se desligado(a) de si, do corpo, do ambiente ou das lembranças", "Sentiu-se desligado"],
+      ["Sentiu-se sem saber quem você é ou o que quer da vida", "Sentiu-se sem saber quem"],
+      ["Não se sentiu próximo(a) das pessoas nem aproveitou as relações", "Não se sentiu próximo"]], "rastreio"],
+    ["Sono e rotina", [
+      ["Horário de deitar e acordar", "Que horas você DEITA"], ["Queixa de sono", "Tem alguma queixa em relação ao seu sono"],
+      ["Lazer", "O que você faz para se divertir"], ["Atividade física", "Você pratica atividade física"],
+      ["Alimentos habituais", "Marque os alimentos"], ["Desconforto após comer", "Você tem algum desconforto após"],
+      ["O que está certo na alimentação", "O que você acha que está CERTO"], ["O que está errado na alimentação", "O que você acha que está ERRADO"],
+      ["Intestino", "Com que frequência você evacua"], ["Bebidas com cafeína por dia", "Número de bebidas cafeinadas"]]],
+    ["Álcool, cigarro e outras substâncias", [
+      ["Fuma", "Fuma tabaco"], ["Doses de álcool por semana", "Número de drinques com álcool"], ["Outras drogas", "Por favor liste o NOME de outras drogas"]]],
+    ["Remédios e alergias", [["Remédios em uso", "Lista todas as medicações"], ["Alergias", "Lista as medicações e alimentos que você é alérgico"]]],
+    ["Tratamentos anteriores", [
+      ["Profissionais de saúde mental", "Por favor descreva sua experiência prévia"], ["Remédios psiquiátricos que já usou", "Por favor liste as medicações psiquiátricas"],
+      ["Diagnósticos recebidos", "Você já recebeu algum diagnóstico"], ["Tentativa de suicídio", "Você já teve alguma tentativa de suicídio"],
+      ["Internações psiquiátricas", "Você já precisou ser internado"]]],
+    ["Saúde do corpo", [
+      ["Problemas de saúde", "Por favor, liste todos os problemas de saúde"], ["Cirurgias", "Por favor liste as cirurgias"],
+      ["Hospitalizações", "Por favor liste qualquer hospitalização"], ["Convulsão ou perda de consciência", "Você já sofreu alguma convulsão"],
+      ["Detalhe", "Se sim para a pergunta anterior"]]],
+    ["Infância e família", [
+      ["Minha infância foi", "Minha infância foi"], ["Eventos estressantes", "Por favor descreva EVENTOS estressantes"],
+      ["Pai", "Como você descreveria seu pai"], ["Mãe", "Como você descreveria sua mãe"], ["Jeito de ser", "Me descreva como você e as pessoas"]]],
+    ["Trabalho e relações", [
+      ["Trabalho: funções e desde quando", "Para me ajudar a entender melhor sua ocupação"], ["Estresse no trabalho", "O estresse no meu trabalho"],
+      ["Felicidade no relacionamento", "Se você está em um relacionamento"], ["Tem amigos e apoio", "\"Eu tenho amigos suficientes"]]],
+    ["Para mulheres", [
+      ["Grávida", "Você está grávida"], ["Amamentando", "Você está amamentando"], ["Última menstruação", "Data da sua Última menstruação"],
+      ["Gestações", "Número de gestações"], ["Filhos vivos", "Número de filhos vivos"], ["Humor com anticoncepcional ou antes da menstruação", "Por favor descreva qualquer PROBLEMA EMOCIONAL"],
+      ["Método contraceptivo", "Você usa algum método contraceptivo"]]],
+    ["Saúde mental na família", [["Problemas na família de sangue", "Por favor marque as alternativas"], ["Quem e o quê", "Se marcou qualquer item"]]],
+    ["O que você espera", [
+      ["De um bom atendimento", "O que você espera de um bom atendimento"], ["Se der certo, daqui a 3 meses", "Se o tratamento der certo"],
+      ["O que poderia dificultar", "O que poderia dificultar seu acompanhamento"]]],
+    ["Motivação", [["Importância de resolver agora (0–10)", "De 0 a 10, quão importante"], ["Confiança de mudar com ajuda (0–10)", "E de 0 a 10, quão confiante"]]]];
+
+  // Colunas que não viram texto: carimbo, e-mail, pontuação do Forms, colunas sem título e a de status.
+  const usadas = new Set([0]);
+  SECOES.forEach(([, itens]) => itens.forEach(([, inicio]) => colunas(inicio).forEach((i) => usadas.add(i))));
+  cab.forEach((h, i) => { if (!h || /^(endereco de e-mail|pontuacao|status v saude)$/.test(h)) usadas.add(i); });
+
+  const RISCO_TEXTO = /(suicid|me matar|se matar|tirar (a )?(minha|propria|sua) vida|nao quero mais viver|quer morrer|quero morrer|acabar com tudo|me ferir|me cortar|se cortar|se machuca)/;
+  const SEM_TENTATIVA = /^(nao|n|nunca|nenhuma|jamais|prefiro falar na consulta)\.?$/;
+  const LIVRES = ["Motivo", "Há quanto tempo e o que já tentou", "Se nada mudar em 6 meses", "Eventos estressantes", "Jeito de ser"];
+
+  function converter(vals) {
+    const blocos = [], texto = {};
+    for (const [titulo, itens, tipo] of SECOES) {
+      const linhas = itens.map(([rot, inicio]) => {
+        let v = valor(vals, inicio); texto[rot] = v;
+        if (tipo === "rastreio") v = curtoFreq(v);
+        return v || tipo === "rastreio" || titulo === "Identificação" || titulo === "Motivação" || titulo === "Como isso afeta sua vida" ? `${rot}: ${v || "—"}` : "";
+      }).filter(Boolean);
+      // "Para mulheres" só entra se alguma resposta for diferente de "Não" (homens costumam responder "Não" a tudo).
+      if (titulo === "Para mulheres" && itens.every(([rot]) => !texto[rot] || /^n[aã]o\.?$/i.test(texto[rot]))) continue;
+      if (linhas.length || tipo === "rastreio") blocos.push([titulo, linhas.join("\n")]);
+    }
+    // Pontos-chave: campos que mudam a conduta, reunidos na primeira página do PDF (também seguem nas seções completas).
+    const PK = [["Tentativa de suicídio", "Tentativa de suicídio"], ["Internações psiquiátricas", "Internações psiquiátricas"],
+      ["Diagnósticos já recebidos", "Diagnósticos recebidos"], ["Remédios em uso", "Remédios em uso"], ["Remédios psiquiátricos anteriores", "Remédios psiquiátricos que já usou"],
+      ["Tabaco", "Fuma"], ["Álcool (doses por semana)", "Doses de álcool por semana"], ["Outras drogas", "Outras drogas"],
+      ["Estresse no trabalho", "Estresse no trabalho"], ["Rede de apoio", "Tem amigos e apoio"], ["Família de sangue", "Problemas na família de sangue"]];
+    const pk = PK.filter(([, k]) => texto[k]).map(([r, k]) => `${r}: ${texto[k]}`);
+    if (pk.length) blocos.splice(1, 0, ["Pontos-chave", pk.join("\n")]);
+    const outras = cab.map((h, i) => (usadas.has(i) || !String(vals[i] || "").trim() ? "" : `${dados.cabecalho[i].replace(/\s+/g, " ").trim()} ${String(vals[i]).trim()}`)).filter(Boolean);
+    if (outras.length) blocos.push(["Outras respostas", outras.join("\n")]);
+
+    const ferir = norm(curtoFreq(texto["Pensamentos de ferir a si mesmo(a)"]));
+    const tentativa = norm(texto["Tentativa de suicídio"]);
+    const risco = (ferir && ferir !== "nada" && ferir !== "—") || (tentativa && !SEM_TENTATIVA.test(tentativa)) ||
+      RISCO_TEXTO.test(norm(LIVRES.map((k) => texto[k] || "").join(" ")));
+
+    const cpf = String(texto["CPF"] || "").replace(/\D/g, "");
+    const cabecalho = `[Adulto] ${texto["Nome completo"] || ""} · CPF ${cpf || "—"} · nasc. ${texto["Data de nascimento"] || "—"} · ${texto["Celular com DDD"] || ""}`;
+    const corpo = (risco ? "⚠ ATENÇÃO: sinal de risco (autolesão/suicídio) nas respostas.\n\n" : "") +
+      `PRÉ-CONSULTA · ADULTO (formulário oficial)\n${vals[0]}\n\n` + blocos.map(([t, x]) => `## ${t}\n${x || "—"}`).join("\n\n");
+    return { cabecalho, corpo, risco };
+  }
+
+
+  return converter(vals);
 }
 
 // ===================== V SAÚDE =====================
@@ -187,7 +333,7 @@ function nascDe_(id) {
 
 /** Aba "Links" da planilha: código | id do paciente no V Saúde | nome | app | criado em. */
 function linkPessoal_(codigo) {
-  const aba = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Links");
+  const aba = ss_().getSheetByName("Links");
   if (!aba || aba.getLastRow() < 2) return null;
   const l = aba.getRange(2, 1, aba.getLastRow() - 1, 2).getValues().find(r => String(r[0]).trim().toUpperCase() === codigo);
   if (!l || !l[1]) return null;
@@ -205,10 +351,17 @@ function enviarArquivo_(pacienteId, nome, blob) {
 
 // ===================== PLANILHA E AVISO =====================
 
-function aba_() { return SpreadsheetApp.getActiveSpreadsheet().getSheets()[0]; }
+/** Planilha de recebimento (onde o programa está instalado). Guardada na instalação: os gatilhos da
+ * planilha de adulto também rodam aqui, e então "a planilha ativa" pode não ser a de recebimento. */
+function ss_() {
+  const id = PropertiesService.getScriptProperties().getProperty("PLANILHA_RECEBIMENTO");
+  return id ? SpreadsheetApp.openById(id) : SpreadsheetApp.getActiveSpreadsheet();
+}
+function aba_() { return ss_().getSheets()[0]; }
+function abaAdulto_() { const ss = SpreadsheetApp.openById(PLANILHA_ADULTO); return ss.getSheetByName("Respostas ao formulário 1") || ss.getSheets()[0]; }
 
-function colunaStatus_() {
-  const sh = aba_(), ult = Math.max(sh.getLastColumn(), 3);
+function colunaStatus_(sh) {
+  sh = sh || aba_(); const ult = Math.max(sh.getLastColumn(), 3);
   const cab = sh.getRange(1, 1, 1, ult).getValues()[0];
   const i = cab.indexOf(COL_STATUS);
   if (i >= 0) return i + 1;
@@ -216,14 +369,14 @@ function colunaStatus_() {
   return ult + 1;
 }
 
-function avisar_(d, motivo, linha) {
+function avisar_(d, motivo, linha, adulto) {
   const para = Session.getEffectiveUser().getEmail(); if (!para) return;
   const quem = d ? `${d.nome || "(sem nome)"} · CPF ${d.cpfFmt || "—"}` : "(não identificado)";
   MailApp.sendEmail(para, `${d && (d.roteiro === "DIVA-5" || d.roteiro === "PHQ-9" || d.roteiro === "Y-BOCS") ? d.roteiro : "Pré-consulta"} não anexada ao V Saúde: ${d ? d.nome : ""}`,
     `${motivo}\n\nPaciente: ${quem}\nLinha da planilha: ${linha}\n\n` +
     `O que fazer: confira se o paciente está cadastrado no V Saúde com este CPF, ou com o mesmo nome e data de nascimento (corrija ou complete o cadastro). ` +
     `A planilha tenta de novo a cada hora e anexa sozinha quando encontrar.\n\n` +
-    `Planilha: ${SpreadsheetApp.getActiveSpreadsheet().getUrl()}`);
+    `Planilha: ${adulto ? "https://docs.google.com/spreadsheets/d/" + PLANILHA_ADULTO : ss_().getUrl()}`);
 }
 
 // ===================== LEITURA DA RESPOSTA =====================
@@ -339,7 +492,7 @@ function alertarRisco_(d, linha) {
   const para = Session.getEffectiveUser().getEmail(); if (!para) return;
   MailApp.sendEmail(para, `⚠ Sinal de risco · ${d.roteiro} · ${d.nome}`,
     `${d.nome} (CPF ${d.cpfFmt || "—"}, celular ${d.tel || "—"}) ${d.roteiro === "Y-BOCS" ? "marcou vontade de morrer ou de tirar a própria vida no questionário de acompanhamento do TOC (Y-BOCS)" : d.roteiro === "PHQ-9" || d.roteiro === "CHECK-IN" ? "marcou pensamentos de morte ou de se ferir no " + (d.roteiro === "PHQ-9" ? "PHQ-9 (item 9)" : "check-in") : "trouxe sinal de risco (pensamentos de se ferir, tentativa de suicídio relatada ou menção a morte/suicídio no texto) na pré-consulta (" + d.roteiro + ")"}.\n` +
-    `A página mostrou ao paciente a orientação do CVV 188 / SAMU 192.\n\nLinha da planilha: ${linha}\n${SpreadsheetApp.getActiveSpreadsheet().getUrl()}`);
+    `A página mostrou ao paciente a orientação do CVV 188 / SAMU 192.\n\nLinha da planilha: ${linha}${d.roteiro === "Adulto" ? " (pré-consulta de adulto)" : ""}\n${d.roteiro === "Adulto" ? "https://docs.google.com/spreadsheets/d/" + PLANILHA_ADULTO : ss_().getUrl()}`);
 }
 function phqHtml_(d) {
   const e = esc_, data = q => Utilities.formatDate(q, "America/Sao_Paulo", "dd/MM/yy");
@@ -532,4 +685,4 @@ function montarHtml(d) {
   </body></html>`;
 }
 
-if (typeof module !== "undefined") module.exports = { interpretar, montarHtml, localizar_, norm_, mesmoNome_, registroHumor_, registroYbocs_ }; // testes locais
+if (typeof module !== "undefined") module.exports = { adultoTexto_, interpretar, montarHtml, localizar_, norm_, mesmoNome_, registroHumor_, registroYbocs_ }; // testes locais
