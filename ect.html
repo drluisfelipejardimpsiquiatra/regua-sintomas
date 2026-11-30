@@ -46,6 +46,12 @@ textarea{min-height:78px;resize:vertical}
 .send{width:100%;font:800 17px var(--f-body);min-height:54px;border:0;border-radius:999px;background:var(--accent);color:var(--on-accent);cursor:pointer;margin-top:6px}
 .send:disabled{opacity:.6;cursor:default}
 .falta{color:var(--bad-text);font-size:14px;font-weight:700;margin-top:8px}
+.pq{padding:12px 0;border-top:1px solid var(--line)}
+.pq:first-child{border-top:0}
+.pq p{margin:0 0 8px;font-size:15.5px;line-height:1.4}
+.pq .esc{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.pq .esc button{font:700 13px/1.2 var(--f-body);min-height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--field);color:var(--ink);padding:6px 4px;cursor:pointer}
+.pq .esc button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .ok{text-align:center;padding:26px 16px}
 .ok svg{width:56px;height:56px;color:var(--ok)}
 .ok h2{font-size:24px;margin:8px 0}
@@ -94,6 +100,13 @@ textarea{min-height:78px;resize:vertical}
       <div id="qs"></div>
       <label class="f" for="expl">Se respondeu “Sim” em alguma pergunta, explique</label>
       <textarea id="expl" maxlength="600" placeholder="O que aconteceu, quando, qual remédio mudou…"></textarea>
+    </div>
+
+    <div class="card" id="phqCard">
+      <h2>Como você tem se sentido (PHQ-9)</h2>
+      <p class="sub">Nas <b>últimas 2 semanas</b>, com que frequência você foi incomodado(a) por estes problemas? Estas perguntas são para o próprio paciente.</p>
+      <div id="phqFam" hidden class="info" style="margin-top:8px">Se o paciente não puder responder agora, deixe estas perguntas em branco.</div>
+      <div id="phq"></div>
     </div>
 
     <div class="card">
@@ -165,6 +178,8 @@ const QS = [
   ["co","Teve mudança de comportamento (irritação, agitação, recusa de remédios, por exemplo)?",1],
   ["gr","Está ou pode estar grávida? (marque Não se não se aplica)",2]
 ];
+const PHQ = ["Pouco interesse ou pouco prazer em fazer as coisas","Sentir-se para baixo, deprimido(a) ou sem esperança","Dificuldade para pegar no sono, acordar à noite ou dormir demais","Sentir-se cansado(a) ou com pouca energia","Falta de apetite ou comer demais","Sentir-se mal consigo mesmo(a), achar que é um fracasso ou que decepcionou a família","Dificuldade para se concentrar (ler, ver televisão)","Lentidão para se mexer ou falar, a ponto de outras pessoas notarem; ou o contrário, agitação","Pensar que seria melhor estar morto(a) ou em se machucar de alguma forma"];
+const PHQ_OP = ["Nenhuma vez","Vários dias","Mais da metade dos dias","Quase todos os dias"];
 const $ = id => document.getElementById(id);
 const P = new URLSearchParams(location.search);
 const cod = (P.get("c") || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16);
@@ -180,15 +195,19 @@ if (DEMO) {
   $("send").textContent = "Modelo: não envia"; $("send").classList.add("demo");
 }
 
+$("phq").innerHTML = PHQ.map((t, i) => `<div class="pq"><p>${i+1}. ${t}</p><div class="esc" data-phq="${i}">${PHQ_OP.map((o, v) => `<button type="button" data-v="${v}" aria-pressed="false">${o}</button>`).join("")}</div></div>`).join("");
+R.phq = Array(9).fill(null);
 $("qs").innerHTML = QS.map(([k, t]) => `<div class="q"><span>${t}</span><div class="yn" data-q="${k}"><button type="button" data-v="s" aria-pressed="false">Sim</button><button type="button" class="nao" data-v="n" aria-pressed="false">Não</button></div></div>`).join("");
 
 document.addEventListener("click", e => {
+  const pb = e.target.closest(".esc button");
+  if (pb) { const box = pb.parentElement; box.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === pb))); R.phq[+box.dataset.phq] = +pb.dataset.v; $("falta").hidden = true; riscoAgora($("avisoRisco")); return; }
   const b = e.target.closest(".yn button, .opt button"); if (!b) return;
   const box = b.parentElement, v = b.dataset.v;
   box.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
   if (box.dataset.q) R.yn[box.dataset.q] = v;
   if (box.dataset.g) R[box.dataset.g] = v;
-  $("famBox").hidden = R.quem !== "f";
+  $("famBox").hidden = R.quem !== "f"; $("phqFam").hidden = R.quem !== "f";
   $("cxBox").hidden = !(R.cmp === "me" || R.cmp === "pi");
   $("tcBox").hidden = R.con !== "s";
   $("falta").hidden = true;
@@ -197,7 +216,7 @@ document.addEventListener("click", e => {
 
 function riscoAgora(el){
   const s = k => R.yn[k] === "s"; let h = "";
-  if (s("su")) h += `<div class="alert"><b>Obrigado por contar.</b> Se agora você sente que pode se machucar, ligue para o CVV no <b>188</b> (24 horas, gratuito) ou o SAMU no <b>192</b>, ou vá ao pronto-socorro. Não fique sozinho(a). A equipe vai conversar com você antes da sessão.</div>`;
+  if (s("su") || (R.phq && R.phq[8] > 0)) h += `<div class="alert"><b>Obrigado por contar.</b> Se agora você sente que pode se machucar, ligue para o CVV no <b>188</b> (24 horas, gratuito) ou o SAMU no <b>192</b>, ou vá ao pronto-socorro. Não fique sozinho(a). A equipe vai conversar com você antes da sessão.</div>`;
   if (s("dp") || s("dr") || s("cv")) h += `<div class="alert"><b>Dor no peito, falta de ar, convulsão ou desmaio:</b> se está acontecendo agora, ligue <b>192</b> ou vá ao pronto-socorro. Se já passou, avise a equipe ao chegar.</div>`;
   if (R.yn.jj === "s") h += `<div class="alert"><b>Jejum incompleto:</b> avise a equipe antes da sessão. Pode ser preciso adiar o horário, por segurança da anestesia.</div>`;
   el.innerHTML = h;
@@ -205,12 +224,13 @@ function riscoAgora(el){
 
 const limpa = (s, n) => encodeURIComponent(String(s || "").trim().replace(/[\n\r]+/g, " ").slice(0, n));
 $("send").onclick = async () => {
-  const faltam = QS.filter(([k]) => !R.yn[k]).length + (R.yn.jj ? 0 : 1);
-  if (!R.quem || faltam) { const f = $("falta"); f.hidden = false; f.textContent = !R.quem ? "Marque quem está respondendo." : `Falta responder ${faltam} pergunta${faltam > 1 ? "s" : ""} de Sim ou Não.`; return; }
+  const phqFalta = R.phq.filter(v => v == null).length, phqParcial = phqFalta > 0 && phqFalta < 9;
+  const faltam = QS.filter(([k]) => !R.yn[k]).length + (R.yn.jj ? 0 : 1) + (R.quem === "p" || phqParcial ? phqFalta : 0);
+  if (!R.quem || faltam) { const f = $("falta"); f.hidden = false; f.textContent = !R.quem ? "Marque quem está respondendo." : `Falta responder ${faltam} pergunta${faltam > 1 ? "s" : ""}${phqFalta && (R.quem === "p" || phqParcial) ? " (inclusive do PHQ-9)" : ""}.`; return; }
   if (DEMO) { $("falta").hidden = false; $("falta").textContent = "Nada foi enviado: este é o modelo. Abra o link pessoal que a equipe mandou pelo WhatsApp (ele termina com ?c= e um código) e responda por lá."; $("modelo").scrollIntoView({ behavior:"smooth", block:"start" }); return; }
   const sim = Object.keys(R.yn).filter(k => k !== "jj" && R.yn[k] === "s"), nao = Object.keys(R.yn).filter(k => k !== "jj" && R.yn[k] === "n");
   const partes = ["v1", "e=prect", "s=" + sess, "d=" + dia, "qr=" + R.quem, "sim=" + sim.join(","), "nao=" + nao.join(","), "jj=" + R.yn.jj,
-    "ur=" + ($("ur").value || ""), "ul=" + ($("ul").value || ""), "cmp=" + (R.cmp || ""), "con=" + (R.con || ""),
+    "phq=" + R.phq.map(v => v == null ? "-" : v).join(""), "ur=" + ($("ur").value || ""), "ul=" + ($("ul").value || ""), "cmp=" + (R.cmp || ""), "con=" + (R.con || ""),
     "fam=" + limpa($("fam").value, 80), "ex=" + limpa($("expl").value, 600), "rm=" + limpa($("rm").value, 400), "al=" + limpa($("al").value, 120),
     "cx=" + limpa($("cx").value, 500), "tc=" + limpa($("tc").value, 500), "ts=" + Date.now()];
   const fd = new URLSearchParams(); fd.set(E_COD, cod); fd.set(E_RESP, partes.join(";"));
