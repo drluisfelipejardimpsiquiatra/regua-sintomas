@@ -762,14 +762,15 @@ function objDe_(cab, linha) {
 
 function lancOut_(r) {
   const valores = {}; FORMAS.forEach(f => { valores[f] = num_(r[f]); });
-  return { id: r.ID, data: r.Data, agendamento: String(r["Agendamento V Saúde"] || ""), hora: String(r.Hora || ""), paciente: r.Paciente,
-    procedimento: r.Procedimento, situacao: r["Situação"], valores: valores, parcelas: r.Parcelas === "" ? "" : Number(r.Parcelas),
-    total: FORMAS.reduce((s, f) => s + valores[f], 0), obs: r["Observação"],
+  return { id: r.ID, data: r.Data, agendamento: String(r["Agendamento V Saúde"] || ""), hora: String(r.Hora || ""), paciente: String(r.Paciente == null ? "" : r.Paciente),
+    procedimento: String(r.Procedimento || ""), situacao: r["Situação"], valores: valores, parcelas: r.Parcelas === "" ? "" : Number(r.Parcelas),
+    total: FORMAS.reduce((s, f) => s + valores[f], 0), obs: String(r["Observação"] == null ? "" : r["Observação"]),
     nf: r.NF === "Sim", nfNome: String(r["NF em nome de"] || ""), nfValor: num_(r["NF valor"]) };
 }
 
 function saidaOut_(r) {
-  return { id: r.ID, data: r.Data, categoria: r.Categoria, descricao: r["Descrição"], valor: num_(r.Valor), pagoCom: r["Pago com"] };
+  return { id: r.ID, data: r.Data, categoria: String(r.Categoria || ""), descricao: String(r["Descrição"] == null ? "" : r["Descrição"]),
+    valor: num_(r.Valor), pagoCom: String(r["Pago com"] || "") };
 }
 
 function fechamentoOut_(r) {

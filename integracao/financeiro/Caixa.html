@@ -47,7 +47,7 @@ let D = null, ED = null, TX = null, ocupado = false;
 // taxa de sala (hospital) de cada infusão ou ECT, lançada no próprio paciente
 const CAT_TAXA = "Taxa de sala · infusão";
 const ehTaxa = (proc) => /infus|cetamin/i.test(proc || "");
-const taxasDe = (nome) => D.saidas.filter((s) => s.categoria === CAT_TAXA && (s.descricao || "").indexOf(nome) >= 0);
+const taxasDe = (nome) => D.saidas.filter((s) => s.categoria === CAT_TAXA && String(s.descricao == null ? "" : s.descricao).indexOf(nome) >= 0);
 function blocoTaxa(key, nome) {
   const ja = taxasDe(nome);
   if (ja.length) return '<div class="taxa">' + ja.map((s) => '<span class="chip c-neu">Taxa de sala ' + R$(s.valor) + " · " + esc(s.pagoCom) + '</span> <button class="lnk" data-excsai="' + esc(s.id) + '">excluir</button>').join("<br>") + "</div>";
