@@ -155,7 +155,9 @@ function editor() {
       h += '<div class="pg"><span class="nm">' + f + '</span><input class="f" inputmode="decimal" data-val="' + f + '" value="' + esc(e.val[f] || "") + '" placeholder="R$">' +
         (f === "Crédito" ? '<select class="f" id="eParc">' + Array.from({ length: 12 }, (_, i) => '<option value="' + (i + 1) + '"' + (+e.parcelas === i + 1 ? " selected" : "") + ">" + (i + 1) + "x</option>").join("") + "</select>" : "<span></span>") + "</div>";
     });
+    if (D.formas.some((f) => e.sel[f])) h += '<p class="muted" style="margin:4px 0 0">O valor pode ser alterado: toque nele e digite o valor cobrado.</p>';
     if (desc && !/infus|escetamin|cetamin/i.test(e.procedimento || "")) h += '<button type="button" class="lnk" id="eDesc" style="color:var(--brand)">Usar valor com desconto (' + R$(desc) + ")</button>";
+    h += '<label class="l">Outro desconto (opcional)</label><div class="pg"><input class="f" id="eDescVal" inputmode="decimal" placeholder="R$ do desconto"><button type="button" class="btn2" id="eDescAplica">Aplicar</button></div>';
   } else if (e.situacao === "Pagar depois") h += '<p class="muted">Fica como “a receber” no controle. Quando o paciente pagar, volte aqui, marque “Atendido” e informe o valor.</p>';
   else if (e.situacao === "Pago antes") h += '<p class="muted">Use só se o valor JÁ foi lançado no dia em que o paciente pagou. Se ainda não foi lançado em lugar nenhum, marque “Atendido” com o valor e escreva na observação “pago em dd/mm”.</p>';
   if (pagando || e.situacao === "Pago antes") {
@@ -295,6 +297,10 @@ document.addEventListener("click", (ev) => {
   if (t.dataset.irdia) { $("data").value = t.dataset.irdia; trocaAba("dia"); carregar(); return; }
   switch (t.id) {
     case "eSalvar": salvar(); break;
+    case "eDescAplica": { lerEditor(); const d = num($("eDescVal").value); if (!(d > 0)) { alert("Digite o valor do desconto."); break; }
+      const f = D.formas.find((x) => ED.sel[x]) || "Pix"; D.formas.forEach((x) => { if (x !== f) { delete ED.sel[x]; delete ED.val[x]; } });
+      const base = preco(ED.procedimento, f); if (d >= base) { alert("O desconto é maior que o valor da consulta (" + R$(base) + ")."); break; }
+      ED.sel[f] = true; ED.val[f] = fmtIn(base - d); ED.obs = ("Desconto de " + R$(d) + (ED.obs ? " · " + ED.obs : "")).slice(0, 300); render(); break; }
     case "eDesc": { lerEditor(); const f = D.formas.find((x) => ED.sel[x]) || "Pix"; D.formas.forEach((x) => { if (x !== f) { delete ED.sel[x]; delete ED.val[x]; } });
       ED.sel[f] = true; ED.val[f] = fmtIn(D.precos["Consulta com desconto"]); ED.obs = ED.obs || "Desconto"; render(); break; }
     case "eCanc": ED = null; render(); break;
