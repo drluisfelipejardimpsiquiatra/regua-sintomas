@@ -425,7 +425,8 @@ function painel(k, mes) {
     const C = CLINICAS[cod], r = resumoClinica_(C.nome, mes, true);
     const fx = fixos.filter(f => f["Clínica"] === C.nome && fixoNoMes_(f, mes)).map(f => ({ descricao: f["Descrição"], valor: f["Valor mensal"] === "" ? null : num_(f["Valor mensal"]) }));
     const totFixos = fx.reduce((s, f) => s + (f.valor || 0), 0);
-    const taxaDevida = r.infusoes * taxa;
+    // taxa de sala: no mínimo infusões × taxa; se o caixa pagou mais (ex.: taxa de ECT), vale o que foi pago
+    const taxaDevida = Math.max(r.infusoes * taxa, r.taxaPagaCaixa);
     const saidasOutras = r.saidas - r.taxaPagaCaixa - r.aluguelPagoCaixa - r.retiradas;
     const custos = saidasOutras + taxaDevida + totFixos;
     clinicas.push(Object.assign({ cod: cod, local: C.local, nome: C.nome }, r, {

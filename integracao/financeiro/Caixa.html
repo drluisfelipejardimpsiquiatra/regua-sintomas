@@ -9,6 +9,7 @@
 .it .nome{font-weight:800;font-size:16px}
 .it .hora{font-variant-numeric:tabular-nums;color:var(--soft);font-weight:700;margin-right:6px}
 .it .dir{text-align:right;flex-shrink:0}
+.taxa{margin-top:8px}.taxa .btn2.peq{padding:6px 12px;font-size:13px}.taxa.ed{border-top:1px solid var(--line);padding-top:8px}
 .btn.peq{padding:8px 14px;font-size:14px}
 .ed{border-top:1px solid var(--line);margin-top:10px;padding-top:6px}
 .acoes{display:flex;gap:10px;align-items:center;margin-top:10px}
@@ -42,7 +43,19 @@
 <script>
 const K = <?!= JSON.stringify(k) ?>, CLIN = <?!= JSON.stringify(clin) ?>, MEDICO = <?!= JSON.stringify(medico) ?>, URL_APP = <?!= JSON.stringify(url) ?>, EMBED = <?!= JSON.stringify(embed) ?>;
 const PROCS = ["Consulta", "Consulta 1ª vez", "Consulta online", "Infusão de escetamina", "Outro"];
-let D = null, ED = null, ocupado = false;
+let D = null, ED = null, TX = null, ocupado = false;
+// taxa de sala (hospital) de cada infusão ou ECT, lançada no próprio paciente
+const CAT_TAXA = "Taxa de sala · infusão";
+const ehTaxa = (proc) => /infus|cetamin|\bECT\b/i.test(proc || "");
+const taxasDe = (nome) => D.saidas.filter((s) => s.categoria === CAT_TAXA && (s.descricao || "").indexOf(nome) >= 0);
+function blocoTaxa(key, nome) {
+  const ja = taxasDe(nome);
+  if (ja.length) return '<div class="taxa">' + ja.map((s) => '<span class="chip c-neu">Taxa de sala ' + R$(s.valor) + " · " + esc(s.pagoCom) + '</span> <button class="lnk" data-excsai="' + esc(s.id) + '">excluir</button>').join("<br>") + "</div>";
+  if (!TX || TX.key !== key) return '<div class="taxa"><button type="button" class="btn2 peq" data-taxa="' + key + '">+ Taxa de sala</button></div>';
+  return '<div class="taxa ed"><label class="l">Taxa de sala (hospital) · valor</label><input class="f" id="txVal" inputmode="decimal" value="' + esc(TX.val) + '">' +
+    '<label class="l">Pago com</label><div class="opts">' + D.pagoCom.map((c) => '<button type="button" data-txpago="' + c + '" class="' + (c === TX.pago ? "on" : "") + '">' + c + "</button>").join("") + "</div>" +
+    '<div class="acoes"><button class="btn" id="txSalvar">Lançar taxa</button><button class="btn2" id="txCanc">Cancelar</button></div></div>';
+}
 const $ = (id) => document.getElementById(id);
 const hojeLocal = () => { const x = new Date(); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 10); };
 $("data").value = hojeLocal(); $("mes").value = hojeLocal().slice(0, 7);
@@ -95,6 +108,7 @@ function render() {
       : ' · <span class="chip c-neu">fora da agenda</span>';
     h += '<div class="card it" data-key="' + x.key + '"><div class="row"><div><div class="nome"><span class="hora">' + esc(hora || "") + "</span>" + esc(nome) + '</div><div class="muted">' + esc(proc || "") + vs + "</div></div>" +
       '<div class="dir">' + (x.l ? chipLanc(x.l) + '<br><button class="lnk" data-abrir="' + x.key + '">editar</button>' : '<button class="btn peq" data-abrir="' + x.key + '">Lançar</button>') + "</div></div>" +
+      (ehTaxa(proc) ? blocoTaxa(x.key, nome) : "") +
       (ED && ED.key === x.key ? editor() : "") + "</div>";
   });
   if (D.outras && D.outras.length) h += '<div class="card"><p class="muted" style="margin:0">Agendados na unidade de ' + esc(D.clinica.nome) + " do V Saúde, mas no horário de outra clínica (aparecem no caixa dela): " +
@@ -247,6 +261,15 @@ async function carregarBusca() {
 document.addEventListener("click", (ev) => {
   const t = ev.target.closest("button"); if (!t) return;
   if (t.dataset.abrir) { abrir(t.dataset.abrir); return; }
+  if (t.dataset.taxa) { TX = { key: t.dataset.taxa, val: fmtIn(D.precos["Taxa de sala por infusão (custo)"] || 250), pago: "Dinheiro do caixa" }; render(); return; }
+  if (t.dataset.txpago) { TX.val = $("txVal").value; TX.pago = t.dataset.txpago; render(); return; }
+  if (t.id === "txCanc") { TX = null; render(); return; }
+  if (t.id === "txSalvar") {
+    const it = itens().find((x) => x.key === TX.key), nome = it.ag ? it.ag.paciente : it.l.paciente, v = num($("txVal").value);
+    if (!(v > 0)) { alert("Informe o valor da taxa."); return; }
+    const pago = TX.pago; TX = null;
+    enviar("salvarSaida", { data: D.data, categoria: CAT_TAXA, valor: v, descricao: "Taxa de sala · " + nome, pagoCom: pago }); return;
+  }
   if (t.dataset.sit) { lerEditor(); ED.situacao = t.dataset.sit; render(); return; }
   if (t.dataset.forma) {
     lerEditor(); const f = t.dataset.forma; ED.sel[f] = !ED.sel[f];
