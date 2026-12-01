@@ -6,16 +6,18 @@ e o app pede que a foto ou o PDF seja mandado pelo WhatsApp. **Sem a instalaçã
 
 ## Passo a passo
 1. Abra https://script.google.com e clique em **Novo projeto**. Nome: **Minha clozapina · recebimento**.
-2. Apague o que estiver no editor, cole todo o conteúdo de `integracao/clozapina.gs` e clique em **Salvar**.
-3. Clique em **+** (Arquivos) → **Script**, dê o nome **regras** e cole todo o conteúdo de `clozapina-regras.js` (da raiz do repositório). Salve.
-4. Engrenagem **Configurações do projeto** → **Fuso horário**: *(GMT-03:00) Horário de Brasília*.
-5. Escolha a função **instalar** e clique em **Executar**. Autorize com a sua conta (Avançado → Acessar → Permitir).
+2. Em outra aba, abra o arquivo pronto para colar:
+   https://raw.githubusercontent.com/drluisfelipejardimpsiquiatra/regua-sintomas/main/integracao/clozapina-completo.gs
+   Selecione tudo (Ctrl+A), copie (Ctrl+C), volte ao editor, apague o que estiver lá e cole (Ctrl+V). Clique em **Salvar** (ícone de disquete).
+   (Esse arquivo junta `clozapina-regras.js` e `integracao/clozapina.gs`; ele é refeito por `integracao/montar-clozapina-completo.sh`.)
+3. Engrenagem **Configurações do projeto** → **Fuso horário**: *(GMT-03:00) Horário de Brasília*.
+4. Escolha a função **instalar** e clique em **Executar**. Autorize com a sua conta (Avançado → Acessar → Permitir).
    O registro deve mostrar: **"Instalado. Pasta: Clozapina · exames · Planilha: … · Lembrete diário às 7h"**.
-6. **Implantar → Nova implantação** → tipo **App da Web**:
+5. **Implantar → Nova implantação** → tipo **App da Web**:
    - *Executar como*: **Eu**;
    - *Quem pode acessar*: **Qualquer pessoa**.
    Clique em **Implantar** e copie o **URL do app da Web** (termina em `/exec`).
-7. Mande esse endereço para o Claude. Ele coloca o endereço em `CLOZ_URL`, no `clozapina.html`, e publica.
+6. Mande esse endereço para o Claude. Ele coloca o endereço em `CLOZ_URL`, no `clozapina.html`, e publica.
 
 ## Cadastrar um paciente
 No chat: *"manda o app da clozapina para o CPF …, começou em 01/09/2026"*. O Claude roda
@@ -35,6 +37,10 @@ Para parar os lembretes de um paciente (suspendeu a clozapina, mudou de médico)
 
 **Todo dia às 7h** (inclusive fim de semana) chega o e-mail *"Clozapina · lembretes"*: hemogramas atrasados, os que vencem em 3 dias
 e outros exames do protocolo pendentes. Sem nada pendente, não chega e-mail.
+
+## Exames antigos
+O paciente pode mandar exames anteriores, em qualquer ordem: cada um entra na data da coleta e o gráfico fica em ordem.
+Exame com coleta há mais de 30 dias (ou mais de 14, quando já existe um mais novo) vai para o histórico **sem alarme** e sem a tela de suspensão.
 
 ## Segurança e LGPD
 - Laudos e planilha ficam **no seu Google Drive**, na pasta privada *Clozapina · exames*.

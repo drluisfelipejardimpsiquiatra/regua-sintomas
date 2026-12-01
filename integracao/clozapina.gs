@@ -63,9 +63,12 @@ function doPost(e) {
       const h = { leuco: num_(v.leuco), neutro: num_(v.neutro), eosino: num_(v.eosino), plaq: num_(v.plaq) };
       const ant = hemogramaAnterior_(sh, c, d);
       const cls = CLOZ.classificar(h, ant);
-      dados = { leuco: h.leuco, neutro: h.neutro, eosino: h.eosino, plaq: h.plaq, leitura: j.leitura === "pdf" ? "pdf" : "manual", inicio: inicio };
+      // exame antigo (mais de 30 dias, ou mais de 14 com outro mais novo já enviado): histórico, sem alarme
+      const hojeIso = Utilities.formatDate(new Date(), "America/Sao_Paulo", "yyyy-MM-dd"), idade = CLOZ.difDias(d, hojeIso);
+      const antigo = idade > 30 || (idade > 14 && temMaisNovo_(sh, c, d));
+      dados = { leuco: h.leuco, neutro: h.neutro, eosino: h.eosino, plaq: h.plaq, leitura: j.leitura === "pdf" ? "pdf" : "manual", inicio: inicio, antigo: antigo };
       classe = cls.nivel;
-      if (cls.nivel !== "normal") alarme = { nivel: cls.nivel, titulo: cls.rotulo.toUpperCase(), linhas: cls.motivos };
+      if (cls.nivel !== "normal" && !antigo) alarme = { nivel: cls.nivel, titulo: cls.rotulo.toUpperCase(), linhas: cls.motivos };
     } else if (j.tipo === "exame") {
       const ex = CLOZ.exame(j.exame) ? j.exame : "outro";
       dados = { exame: ex, texto: String(j.texto || "").slice(0, 200) };
@@ -145,6 +148,9 @@ function hemogramaAnterior_(sh, c, d) {
   if (!v.length) return null;
   const x = JSON.parse(v[v.length - 1][4] || "{}");
   return { neutro: x.neutro, leuco: x.leuco };
+}
+function temMaisNovo_(sh, c, d) {
+  return sh.getDataRange().getValues().slice(1).some((r) => String(r[1]).toUpperCase() === c && r[2] === "hemograma" && iso_(r[3]) > d);
 }
 function pacientes_() {
   const sh = planilha_().getSheetByName("Pacientes");
