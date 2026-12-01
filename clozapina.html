@@ -318,7 +318,7 @@ footer{text-align:center;color:var(--on-bg-soft);font-size:12px;margin-top:24px;
 /* ---------- configuração ---------- */
 // Endereço /exec do Apps Script (integracao/clozapina.gs). Enquanto vazio, os números vão pelo formulário do consultório
 // e o arquivo fica no celular (o paciente é orientado a mandar pelo WhatsApp).
-const CLOZ_URL = "";
+const CLOZ_URL = "https://script.google.com/macros/s/AKfycbzvoXNrxPgJfhvBeAA_7TM4IL4wzvDBBkL0rRl8EaTKm6xxmNURCXZ176kGOrjhd6Fv3g/exec";
 const FORM = "https://docs.google.com/forms/d/e/1FAIpQLSe9mXjLDkPk8fOvcG7DD49wKGn_biyGz3wDrZLVA17B8jdd2g/formResponse";
 const E_COD = "entry.1044444738", E_RESP = "entry.364211632";
 const ZAP = "5548992092831";
@@ -558,10 +558,12 @@ async function enviar(payload, resumoForm) {
   if (DEMO) { await new Promise((ok) => setTimeout(ok, 400)); return { arquivoGuardado: true }; }
   payload.v = 1; payload.c = cod; payload.n = nome; payload.i = inicio(); payload.ts = Date.now();
   if (CLOZ_URL) {
-    const r = await fetch(CLOZ_URL, { method: "POST", body: JSON.stringify(payload) });
-    const j = await r.json().catch(() => ({}));
-    if (!j.ok) throw new Error(j.erro || "falha");
-    return { arquivoGuardado: !!payload.arquivo };
+    try {
+      const r = await fetch(CLOZ_URL, { method: "POST", body: JSON.stringify(payload) });
+      const j = await r.json();
+      if (j.ok) return { arquivoGuardado: !!payload.arquivo };
+    } catch (e) {}
+    // se o recebimento falhar, os números não se perdem: seguem pelo formulário (e o app pede o laudo pelo WhatsApp)
   }
   const fd = new URLSearchParams(); fd.set(E_COD, cod); fd.set(E_RESP, resumoForm);
   await fetch(FORM, { method: "POST", mode: "no-cors", body: fd });
