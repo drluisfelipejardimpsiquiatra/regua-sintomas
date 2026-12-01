@@ -38,6 +38,20 @@ Para parar os lembretes de um paciente (suspendeu a clozapina, mudou de médico)
 **Todo dia às 7h** (inclusive fim de semana) chega o e-mail *"Clozapina · lembretes"*: hemogramas atrasados, os que vencem em 3 dias
 e outros exames do protocolo pendentes. Sem nada pendente, não chega e-mail.
 
+## Painel (a central dos pacientes)
+A aba **Painel**, a primeira da planilha *Clozapina · registros*, tem uma linha por paciente ativo, com os urgentes no topo:
+🔴 SUSPENDER · 🔴 SINTOMA GRAVE · 🟠 VIGILÂNCIA · 🟠 ATRASADO · 🟡 ATENÇÃO · ⚪ SEM EXAME · 🟢 EM DIA.
+Colunas: semana de tratamento, ritmo do hemograma, último hemograma (leucócitos e neutrófilos), minigráfico dos neutrófilos,
+próximo hemograma, sintomas dos últimos 14 dias, peso e variação, outros exames pendentes, link do laudo e link do cadastro no V Saúde.
+Ela é refeita a cada exame recebido e todo dia às 7h. Para refazer na hora: no editor do script, rode **atualizarPainel**.
+Não escreva nada na aba Painel: ela é apagada e montada de novo a cada atualização.
+
+## Atualizar o script (quando o Claude avisar que mudou)
+1. Abra o projeto **Minha clozapina** em script.google.com, apague tudo e cole de novo o arquivo
+   https://raw.githubusercontent.com/drluisfelipejardimpsiquiatra/regua-sintomas/main/integracao/clozapina-completo.gs . Salve.
+2. **Implantar → Gerenciar implantações** → lápis (editar) → *Versão*: **Nova versão** → **Implantar**. O endereço /exec continua o mesmo.
+3. Se a mudança trouxe função nova (como o Painel), rode-a uma vez pelo menu de funções (ex.: **atualizarPainel**).
+
 ## Exames antigos
 O paciente pode mandar exames anteriores, em qualquer ordem: cada um entra na data da coleta e o gráfico fica em ordem.
 Exame com coleta há mais de 30 dias (ou mais de 14, quando já existe um mais novo) vai para o histórico **sem alarme** e sem a tela de suspensão.

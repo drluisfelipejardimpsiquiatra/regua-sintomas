@@ -8,6 +8,8 @@
  *   - reclassifica o hemograma pelas regras (regras.gs = cópia de clozapina-regras.js), sem confiar no celular;
  *   - manda e-mail NA HORA ao médico quando há alarme (suspender, vigilância, queda importante, sintoma grave), 24 horas por dia.
  * Todo dia às 7h, lembretesDiarios() manda por e-mail a lista de hemogramas e exames atrasados ou para os próximos 3 dias.
+ * A aba "Painel" (uma linha por paciente, urgentes no topo, minigráfico dos neutrófilos) é refeita a cada envio e às 7h;
+ * para refazer na hora, rode atualizarPainel no editor.
  *
  * A rotina do Claude (integracao/nuvem/clozapina.js) lê esta planilha, confere a leitura dos números
  * e anexa o relatório com gráfico e os laudos no V Saúde.
@@ -91,6 +93,7 @@ function doPost(e) {
 
     sh.appendRow([new Date(), c, j.tipo, d, JSON.stringify(dados), classe, arqId, "", ""]);
     if (alarme) avisar_(c, pac, j, d, dados, alarme, arqId);
+    try { atualizarPainel(); } catch (e) {} // o painel nunca impede o recebimento
     return json_({ ok: true, classificacao: classe });
   } catch (err) {
     return json_({ ok: false, erro: "falha" });
@@ -117,6 +120,7 @@ function avisar_(c, pac, j, d, dados, alarme, arqId) {
 
 /** Todo dia às 7h: hemogramas e exames atrasados ou para os próximos 3 dias. */
 function lembretesDiarios() {
+  try { atualizarPainel(); } catch (e) {}
   const ss = planilha_(), regs = ss.getSheetByName("Registros").getDataRange().getValues().slice(1);
   const hoje = Utilities.formatDate(new Date(), "America/Sao_Paulo", "yyyy-MM-dd");
   const atrasados = [], proximos = [], exames = [];
@@ -139,6 +143,79 @@ function lembretesDiarios() {
     "Planilha: " + ss.getUrl()
   ].filter(Boolean).join("\n\n");
   MailApp.sendEmail(Session.getEffectiveUser().getEmail(), "Clozapina · lembretes de " + CLOZ.brData(hoje) + (atrasados.length ? " · " + atrasados.length + " atrasado(s)" : ""), corpo);
+}
+
+/* ---------- Painel: a central dos pacientes em uso de clozapina ---------- */
+const CAB_PAINEL = ["Situação", "Paciente", "Semana", "Ritmo do hemograma", "Último hemograma", "Leucócitos", "Neutrófilos",
+  "Neutrófilos (evolução)", "Próximo hemograma", "Sintomas (últimos 14 dias)", "Peso", "Outros exames pendentes", "Laudo", "V Saúde"];
+function atualizarPainel() {
+  const ss = planilha_(), hoje = Utilities.formatDate(new Date(), "America/Sao_Paulo", "yyyy-MM-dd");
+  const regs = ss.getSheetByName("Registros").getDataRange().getValues().slice(1).map((r) => {
+    let d = {}; try { d = JSON.parse(r[4] || "{}"); } catch (e) {}
+    return { codigo: String(r[1]).toUpperCase(), tipo: r[2], data: iso_(r[3]), dados: d, classe: String(r[5] || ""), arq: String(r[6] || "") };
+  });
+  const linhas = pacientes_().filter((p) => p.ativo).map((p) => {
+    const meus = regs.filter((r) => r.codigo === p.codigo);
+    const hemos = meus.filter((r) => r.tipo === "hemograma").sort((a, b) => a.data < b.data ? -1 : 1);
+    const u = hemos[hemos.length - 1] || null;
+    const prox = CLOZ.proximoHemograma(p.inicio, u ? { data: u.data, nivel: u.classe } : null, hoje);
+    const sem = p.inicio ? Math.floor(CLOZ.difDias(p.inicio, hoje) / 7) + 1 : "";
+    const fase = p.inicio ? CLOZ.fase(p.inicio, hoje).nome : "início não informado";
+    // sintomas dos últimos 14 dias, do mais grave
+    const sint = meus.filter((r) => r.tipo === "registro" && CLOZ.difDias(r.data, hoje) <= 14);
+    const grav = sint.some((r) => r.classe === "ps") ? "ps" : sint.some((r) => r.classe === "hoje") ? "hoje" : sint.some((r) => r.classe === "consulta") ? "consulta" : "";
+    const nomesSint = [];
+    sint.forEach((r) => (r.dados.sintomas || []).forEach((id) => { const x = CLOZ.sintoma(id); if (x && nomesSint.indexOf(x.nome) < 0) nomesSint.push(x.nome); }));
+    const pesos = meus.filter((r) => r.tipo === "registro" && r.dados.peso).sort((a, b) => a.data < b.data ? -1 : 1);
+    let peso = "";
+    if (pesos.length) {
+      const a = pesos[0].dados.peso, z = pesos[pesos.length - 1].dados.peso;
+      peso = String(z).replace(".", ",") + " kg" + (pesos.length > 1 ? " (" + (z - a >= 0 ? "+" : "") + (z - a).toFixed(1).replace(".", ",") + " desde " + CLOZ.brData(pesos[0].data).slice(0, 5) + ")" : "");
+    }
+    const feitos = {};
+    meus.filter((r) => r.tipo === "exame").forEach((r) => (feitos[r.dados.exame] = feitos[r.dados.exame] || []).push(r.data));
+    const pend = CLOZ.agendaExames(p.inicio, feitos, hoje).filter((a) => a.atrasoDias > 0).map((a) => ({ tropo: "Troponina/PCR", glic: "Glicemia/HbA1c", lip: "Lipídios", fig: "TGO/TGP", ecg: "ECG", nivel: "Nível sérico" })[a.id] || a.nome);
+    // situação e prioridade (menor = mais urgente)
+    let sit, prio;
+    if (u && u.classe === "suspender" && !u.dados.antigo) { sit = "🔴 SUSPENDER"; prio = 0; }
+    else if (grav === "ps") { sit = "🔴 SINTOMA GRAVE"; prio = 1; }
+    else if (u && u.classe === "vigilancia" && !u.dados.antigo) { sit = "🟠 VIGILÂNCIA"; prio = 2; }
+    else if (prox.atrasoDias > 0) { sit = "🟠 ATRASADO " + prox.atrasoDias + "d"; prio = 3; }
+    else if (grav === "hoje" || (u && u.classe === "atencao")) { sit = "🟡 ATENÇÃO"; prio = 4; }
+    else if (!u) { sit = "⚪ SEM EXAME"; prio = 5; }
+    else { sit = "🟢 EM DIA"; prio = 6; }
+    const serie = hemos.slice(-12).map((h) => h.dados.neutro).filter((v) => v != null);
+    const spark = serie.length > 1 ? '=SPARKLINE({' + serie.join(",") + '},{"charttype","line";"ymin",0;"color","#656635";"linewidth",2})' : "";
+    const prazo = CLOZ.brData(prox.data) + (prox.atrasoDias > 0 ? " · atrasado" : CLOZ.difDias(hoje, prox.data) <= 3 ? " · em " + Math.max(0, CLOZ.difDias(hoje, prox.data)) + "d" : "");
+    return { prio: prio, nome: p.nome, linha: [sit, p.nome, sem, u && u.classe === "vigilancia" ? "2× por semana (vigilância)" : fase.replace(/ \(.*\)/, ""),
+      u ? CLOZ.brData(u.data) : "—", u ? u.dados.leuco : "", u ? u.dados.neutro : "", spark, prazo,
+      (grav === "ps" ? "🔴 " : grav === "hoje" ? "🟠 " : "") + nomesSint.join("; "), peso, pend.join(", "),
+      u && u.arq ? '=HYPERLINK("https://drive.google.com/file/d/' + u.arq + '/view","laudo")' : "",
+      p.idVs ? '=HYPERLINK("https://app.vsaude.com.br/patient/' + p.idVs + '","abrir")' : ""] };
+  }).sort((a, b) => a.prio - b.prio || (a.nome < b.nome ? -1 : 1));
+
+  let sh = ss.getSheetByName("Painel");
+  if (!sh) { sh = ss.insertSheet("Painel", 0); }
+  sh.clear(); sh.clearConditionalFormatRules();
+  sh.getRange(1, 1).setValue("Clozapina · painel dos pacientes — atualizado em " + Utilities.formatDate(new Date(), "America/Sao_Paulo", "dd/MM/yyyy HH:mm") + " (refaz a cada exame recebido e às 7h)")
+    .setFontWeight("bold").setFontColor("#656635");
+  sh.getRange(2, 1, 1, CAB_PAINEL.length).setValues([CAB_PAINEL]).setFontWeight("bold").setBackground("#656635").setFontColor("#F2F1F0").setWrap(true);
+  if (linhas.length) {
+    const rg = sh.getRange(3, 1, linhas.length, CAB_PAINEL.length);
+    // fórmulas (minigráfico e links) vão por setFormula, que usa a sintaxe com vírgulas em qualquer idioma da planilha
+    rg.setValues(linhas.map((l) => l.linha.map((v) => typeof v === "string" && v.charAt(0) === "=" ? "" : v))).setVerticalAlignment("middle").setWrap(true);
+    linhas.forEach((l, i) => l.linha.forEach((v, j) => { if (typeof v === "string" && v.charAt(0) === "=") sh.getRange(3 + i, 1 + j).setFormula(v); }));
+    sh.getRange(3, 6, linhas.length, 2).setNumberFormat("#,##0");
+    linhas.forEach((l, i) => {
+      const cor = l.prio <= 1 ? "#F7E4D9" : l.prio <= 3 ? "#FCEFD9" : l.prio === 4 ? "#FBF6DF" : l.prio === 5 ? "#F2F1F0" : "#E3ECE7";
+      sh.getRange(3 + i, 1).setBackground(cor).setFontWeight("bold");
+    });
+  } else {
+    sh.getRange(3, 1).setValue("Nenhum paciente ativo na aba Pacientes.");
+  }
+  sh.setFrozenRows(2); sh.setFrozenColumns(2); sh.setRowHeights(3, Math.max(1, linhas.length), 42);
+  [150, 210, 70, 170, 120, 95, 95, 160, 150, 260, 170, 200, 70, 70].forEach((w, i) => sh.setColumnWidth(i + 1, w));
+  ss.setActiveSheet(sh); ss.moveActiveSheet(1);
 }
 
 /* ---------- apoio ---------- */
