@@ -58,7 +58,13 @@ tr.tot td{font-weight:800;border-bottom:0}
 .rol{overflow-x:auto}
 .ba{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 12px;padding:9px 0;border-bottom:1px solid var(--line)}
 .ba-nome{flex:1 1 260px;min-width:0}
-.ba-acao{display:flex;gap:6px;flex-wrap:wrap}
+.ba-acao{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+button.chip{border:0;cursor:pointer;font-family:var(--f-body)}
+.ba-form{background:var(--brand-soft);border-radius:12px;padding:10px 12px;margin:4px 0 10px}
+.ba-form .opts button{font-size:13px;padding:6px 9px}
+.ba-bt{display:flex;gap:8px;margin-top:8px}.ba-bt .btn{flex:1}
+.ba-rev{border-bottom:1px solid var(--line);padding:10px 0}
+.ba-rev .just{margin:4px 0;line-height:1.4}
 footer{margin-top:22px;text-align:center;font-size:12px;color:var(--on-bg-soft)}
 </style>
 <script>
@@ -80,17 +86,54 @@ const waLink = (tel, nome) => {
   const msg = "Olá, " + String(nome || "").split(" ")[0] + "! Aqui é do consultório do Dr. Luis Felipe Jardim. Sentimos sua falta na última consulta. Está tudo bem com você? Quer que a gente remarque um horário?";
   return "https://wa.me/" + t + "?text=" + encodeURIComponent(msg);
 };
-/** Lista de busca ativa (pacientes com 2+ faltas em 180 dias). */
-function htmlBuscaAtiva(lista, comClinica) {
-  if (!lista.length) return '<p class="muted">Nenhum paciente com 2 ou mais faltas nos últimos 6 meses.</p>';
-  return lista.map((p) => {
+/**
+ * Lista de busca ativa (pacientes com 2+ faltas em 180 dias), com "Tirar da lista" (motivo + justificativa).
+ * k, clin: código do link e clínica (o servidor confere); depois(): o que fazer quando salvar.
+ */
+const BA = { lista: [], motivos: [], comClinica: false, aberto: -1, motivo: "", texto: "", k: "", clin: "", depois: null, ocupado: false };
+function htmlBuscaAtiva(lista, comClinica, motivos, k, clin, depois) {
+  Object.assign(BA, { lista: lista, comClinica: comClinica, motivos: motivos || [], k: k, clin: clin, depois: depois, aberto: -1, motivo: "", texto: "" });
+  return '<div id="baLista">' + baHtml() + "</div>";
+}
+function baHtml() {
+  if (!BA.lista.length) return '<p class="muted">Nenhum paciente com 2 ou mais faltas nos últimos 6 meses.</p>';
+  return BA.lista.map((p, i) => {
     const sit = p.proxima ? '<span class="chip c-mid">próxima ' + dBR(p.proxima.slice(0, 10)).slice(0, 5) + " " + esc(p.proxima.slice(11)) + "</span>"
-      : '<span class="chip c-bad">sem retorno marcado</span>';
+      : '<span class="chip c-bad">sem próxima consulta</span>';
     const wa = waLink(p.tel, p.paciente);
-    return '<div class="ba"><div class="ba-nome"><b>' + esc(p.paciente) + "</b>" + (comClinica ? ' <span class="muted">· ' + esc(p.clinica) + "</span>" : "") +
+    let h = '<div class="ba"><div class="ba-nome"><b>' + esc(p.paciente) + "</b>" + (BA.comClinica ? ' <span class="muted">· ' + esc(p.clinica) + "</span>" : "") +
       '<div class="muted">faltou ' + p.faltas + " de " + (p.faltas + p.atendidos) + " · última falta " + dBR(p.ultimaFalta).slice(0, 5) + (p.faltouDuasUltimas ? " · faltou nas 2 últimas" : "") + "</div></div>" +
-      '<div class="ba-acao">' + sit + (wa ? ' <a class="chip c-ok" style="text-decoration:none" href="' + wa + '" target="_blank" rel="noopener">WhatsApp</a>' : "") + "</div></div>";
+      '<div class="ba-acao">' + sit + (wa ? ' <a class="chip c-ok" style="text-decoration:none" href="' + wa + '" target="_blank" rel="noopener">WhatsApp</a>' : "") +
+      (BA.motivos.length && BA.aberto !== i ? ' <button type="button" class="chip c-neu ba-tirar" data-batirar="' + i + '">Tirar da lista</button>' : "") + "</div></div>";
+    if (BA.aberto === i) h += '<div class="ba-form"><b>Tirar ' + esc(p.paciente.split(" ")[0]) + " da busca ativa</b>" +
+      '<label class="l">Motivo</label><div class="opts">' + BA.motivos.map((m) => '<button type="button" data-bamot="' + esc(m) + '" class="' + (m === BA.motivo ? "on" : "") + '">' + esc(m) + "</button>").join("") + "</div>" +
+      '<label class="l" for="baJust">Justificativa</label><textarea class="f" id="baJust" maxlength="1200" placeholder="Ex.: Em 01/12, pelo WhatsApp, a própria paciente disse que vai continuar com outro psiquiatra mais perto de casa. Agradeceu o atendimento.">' + esc(BA.texto) + "</textarea>" +
+      '<p class="muted">Escreva o que o paciente (ou o familiar) disse, quando e por qual meio. Sem opinião nem diagnóstico: este texto pode ir para o prontuário depois que o Dr. revisar.' +
+      (BA.motivo === "Sem contato após 3 tentativas" ? " <b>Sem contato:</b> o paciente volta para a lista sozinho em 90 dias." : "") + "</p>" +
+      '<div class="ba-bt"><button type="button" class="btn" data-baok="1">Confirmar</button><button type="button" class="btn2" data-bacanc="1">Cancelar</button></div></div>';
+    return h;
   }).join("");
+}
+function baRender() { const el = document.getElementById("baLista"); if (el) el.innerHTML = baHtml(); }
+/** Cliques da busca ativa; devolve true se tratou o clique. */
+function baClique(t) {
+  const lerTexto = () => { const j = document.getElementById("baJust"); if (j) BA.texto = j.value; };
+  if (t.dataset.batirar) { BA.aberto = +t.dataset.batirar; BA.motivo = ""; BA.texto = ""; baRender(); const j = document.getElementById("baJust"); if (j) j.scrollIntoView({ block: "center" }); return true; }
+  if (t.dataset.bamot) { lerTexto(); BA.motivo = t.dataset.bamot; baRender(); return true; }
+  if (t.dataset.bacanc) { BA.aberto = -1; baRender(); return true; }
+  if (t.dataset.baok) {
+    lerTexto(); const p = BA.lista[BA.aberto];
+    if (!BA.motivo) { alert("Escolha o motivo."); return true; }
+    if (BA.texto.trim().length < 15) { alert("Escreva a justificativa: o que o paciente disse, quando e por qual meio."); return true; }
+    if (BA.ocupado) return true; BA.ocupado = true; t.disabled = true; t.textContent = "Salvando…";
+    call("registrarSaidaBusca", BA.k, BA.clin, { clinica: p.clinica, paciente: p.paciente, pacienteId: p.pacienteId, faltas: p.faltas,
+      ultimaFalta: p.ultimaFalta, motivo: BA.motivo, justificativa: BA.texto })
+      .then(() => { BA.lista.splice(BA.aberto, 1); BA.aberto = -1; baRender(); if (BA.depois) BA.depois(); })
+      .catch((e) => { alert(msgErro(e)); t.disabled = false; t.textContent = "Confirmar"; })
+      .finally(() => { BA.ocupado = false; });
+    return true;
+  }
+  return false;
 }
 const msgErro = (e) => (e && e.message ? e.message : String(e)).replace(/^Exception: /, "").replace(/^Error: /, "");
 </script>

@@ -266,14 +266,31 @@ async function carregarBusca() {
   $("buscaBox").innerHTML = '<div class="carregando">Consultando a agenda dos últimos 6 meses…</div>';
   try {
     const B = await call("buscaAtiva", K, CLIN);
-    $("buscaBox").innerHTML = '<div class="card"><h2>Pacientes que faltaram 2 ou mais vezes</h2><p class="muted">' + (B.todas ? "Praia Grande, Sombrio e Torres. " : "") + 'Últimos 6 meses, pela agenda do V Saúde. Comece por quem faltou nas 2 últimas e por quem está <b>sem retorno marcado</b>: o botão abre o WhatsApp com uma mensagem pronta. Para quem já tem a próxima consulta marcada, confirme a presença na véspera.</p>' +
-      htmlBuscaAtiva(B.lista, B.todas) + "</div>";
+    $("buscaBox").innerHTML = '<div class="card"><h2>Pacientes que faltaram 2 ou mais vezes</h2><p class="muted">' + (B.todas ? "Praia Grande, Sombrio e Torres. " : "") + 'Últimos 6 meses, pela agenda do V Saúde. Comece por quem faltou nas 2 últimas e por quem está <b>sem próxima consulta</b>: o botão abre o WhatsApp com uma mensagem pronta. Para quem já tem a próxima consulta marcada, confirme a presença na véspera.</p>' +
+      '<p class="muted">Se o paciente não quer mais vir, mudou de cidade, não atende há 3 tentativas etc., toque em <b>Tirar da lista</b> e escreva o motivo. O Dr. revisa cada caso.</p>' +
+      htmlBuscaAtiva(B.lista, B.todas, B.motivos, K, CLIN, () => carregarRecentes()) + '</div><div id="baRecentes"></div>';
+    RECENTES = B.recentes; renderRecentes();
   } catch (e) { $("buscaBox").innerHTML = '<div class="erro">' + esc(msgErro(e)) + "</div>"; }
+}
+// saídas registradas nos últimos 60 dias (a secretária pode desfazer enquanto o Dr. não revisou)
+let RECENTES = [];
+async function carregarRecentes() { try { RECENTES = (await call("buscaAtiva", K, CLIN)).recentes; renderRecentes(); } catch (e) {} }
+function renderRecentes() {
+  const el = $("baRecentes"); if (!el) return;
+  el.innerHTML = RECENTES.length ? '<div class="card"><h2>Tirados da lista (últimos 60 dias)</h2>' + RECENTES.map((d) =>
+    '<div class="sai"><div><b>' + esc(d.paciente) + '</b> <span class="muted">· ' + esc(d.clinica) + " · " + dBR(d.data).slice(0, 5) + '</span><div class="muted">' + esc(d.motivo) + "</div></div>" +
+    '<div style="text-align:right"><span class="chip ' + (d.pendente ? "c-mid" : "c-neu") + '">' + esc(d.situacao) + "</span>" +
+    (d.pendente ? '<br><button class="lnk" data-badesf="' + esc(d.id) + '">desfazer</button>' : "") + "</div></div>").join("") + "</div>" : "";
 }
 
 // ---------- eventos ----------
 document.addEventListener("click", (ev) => {
   const t = ev.target.closest("button"); if (!t) return;
+  if (baClique(t)) return;
+  if (t.dataset.badesf) {
+    if (confirm("Desfazer? O paciente volta para a lista da busca ativa.")) call("desfazerSaidaBusca", K, CLIN, t.dataset.badesf).then(carregarBusca).catch((e) => alert(msgErro(e)));
+    return;
+  }
   if (t.dataset.abrir) { abrir(t.dataset.abrir); return; }
   if (t.dataset.taxa) { TX = { key: t.dataset.taxa, val: fmtIn(D.precos["Taxa de sala por infusão (custo)"] || 250), pago: "Dinheiro do caixa" }; render(); return; }
   if (t.dataset.txpago) { TX.val = $("txVal").value; TX.pago = t.dataset.txpago; render(); return; }

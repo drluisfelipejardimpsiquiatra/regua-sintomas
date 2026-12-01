@@ -140,7 +140,8 @@ function render(P) {
     h += "<tr><td>" + esc(c.nome) + '</td><td class="n">' + F.atendidos + '</td><td class="n">' + F.faltas + '</td><td class="n"><b>' + tx(F) + '</b></td><td class="n">' + t("Acompanhamento") + '</td><td class="n">' + t("1ª vez") + '</td><td class="n">' + t("Infusão") + '</td><td class="n">' + R$(F.perdida) + "</td></tr>"; });
   h += '<tr class="tot"><td>Total</td><td class="n">' + T.atendidosVS + '</td><td class="n">' + T.faltasVS + '</td><td class="n">' + tx({ atendidos: T.atendidosVS, faltas: T.faltasVS }) + '</td><td></td><td></td><td></td><td class="n">' + R$(T.perdida) + "</td></tr></table></div>" +
     '<p class="muted">Conta o que o V Saúde marcou como “não compareceu” até agora. Receita perdida = faltas × preço de tabela (consulta Pix ou infusão); é potencial, parte dos horários vira encaixe.</p></div>';
-  h += '<div class="card"><h2>Busca ativa (' + P.buscaAtiva.length + ')</h2><p class="muted">Pacientes com 2 ou mais faltas nos últimos 6 meses. Primeiro quem faltou nas 2 últimas e quem está sem retorno marcado. Cada secretária vê a lista da própria clínica.</p>' + htmlBuscaAtiva(P.buscaAtiva, true) + "</div>";
+  h += '<div class="card"><h2>Busca ativa (' + P.buscaAtiva.length + ')</h2><p class="muted">Pacientes com 2 ou mais faltas nos últimos 6 meses. Primeiro quem faltou nas 2 últimas e quem está sem próxima consulta. A busca é feita pela secretária de Praia Grande.</p>' + htmlBuscaAtiva(P.buscaAtiva, true, P.motivosBA, K, "PG", () => carregar()) + "</div>";
+  h += htmlSaidasBA(P.saidasBA);
   h += '<div class="card"><h2>Pendências (' + P.pendencias.length + ')</h2>';
   h += P.pendencias.length ? '<div class="rol"><table><tr><th>Clínica</th><th>Data</th><th>Paciente</th><th>O que falta</th></tr>' +
     P.pendencias.map((p) => "<tr><td>" + esc(p.clinica) + "</td><td>" + dBR(p.data).slice(0, 5) + (p.hora ? " " + esc(p.hora) : "") + "</td><td>" + esc(p.paciente) + (p.procedimento ? '<div class="muted">' + esc(p.procedimento) + "</div>" : "") + "</td><td>" + esc(p.motivo) + "</td></tr>").join("") + "</table></div>"
@@ -161,8 +162,37 @@ function render(P) {
   h += '</table></div>' + (T.estimado ? '<p class="muted"><span class="estim"></span>Dia sem caixa da secretária: valor estimado pelas consultas finalizadas no V Saúde × preço de tabela (consulta R$ 600, infusão R$ 850; ECT, retorno e cortesia não entram). Quando o caixa real do dia for lançado, a estimativa sai sozinha.</p>' : "") + '<p class="muted"><a style="color:var(--brand)" href="' + esc(P.planilha) + '" target="_blank" rel="noopener">Abrir a planilha completa</a></p></div>';
   $("box").innerHTML = h;
 }
+// ---------- saídas da busca ativa: revisão do médico ----------
+function htmlSaidasBA(S) {
+  if (!S) return "";
+  const item = (d, pend) => '<div class="ba-rev"><div class="row"><div><b>' + esc(d.paciente) + '</b> <span class="muted">· ' + esc(d.clinica) + " · " + dBR(d.data) +
+      (d.faltas ? " · " + esc(d.faltas) + " faltas" : "") + '</span></div><span class="chip ' + (pend ? "c-mid" : d.situacao === "Lançado no prontuário" ? "c-ok" : "c-neu") + '">' + esc(pend ? d.motivo : d.situacao) + "</span></div>" +
+    (pend ? "" : '<div class="muted">' + esc(d.motivo) + "</div>") +
+    '<p class="just">“' + esc(d.justificativa) + '”</p><div class="muted">' + esc(d.por) + " · " + esc(d.em) + (d.revisadoEm ? " · revisado " + esc(d.revisadoEm) : "") + (d.arquivo ? " · arquivo: " + esc(d.arquivo) : "") + "</div>" +
+    (d.nota ? '<div class="muted">Sua observação: ' + esc(d.nota) + "</div>" : "") +
+    (pend || d.situacao === "Revisado · sem lançar" ? '<label class="l" for="nota-' + esc(d.id) + '">Sua observação (opcional, entra no registro do prontuário)</label><textarea class="f" id="nota-' + esc(d.id) + '" maxlength="1200">' + esc(d.nota) + "</textarea>" +
+      '<div class="ba-bt">' + (d.pacienteId ? '<button type="button" class="btn" data-barev="prontuario" data-id="' + esc(d.id) + '">Lançar no prontuário</button>' : '<span class="muted">Sem ID do V Saúde: anexe à mão.</span>') +
+      (pend ? '<button type="button" class="btn2" data-barev="arquivar" data-id="' + esc(d.id) + '">Só arquivar</button>' : "") +
+      '<button type="button" class="btn2" data-barev="devolver" data-id="' + esc(d.id) + '">Devolver à lista</button></div>' : "") + "</div>";
+  let h = '<div class="card"><h2>Saídas da busca ativa' + (S.pendentes.length ? " · " + S.pendentes.length + " para revisar" : "") + "</h2>";
+  h += S.pendentes.length ? '<p class="muted">“Lançar no prontuário” gera um PDF de registro administrativo (motivo, relato, quem registrou e sua observação) e o anexa à aba <b>Arquivos</b> do paciente no V Saúde. Não altera a evolução, o cadastro nem a agenda.</p>' + S.pendentes.map((d) => item(d, true)).join("")
+    : '<p class="muted">Nenhuma saída aguardando revisão.</p>';
+  if (S.porMotivo.length) h += '<label class="l">Motivos nos últimos 12 meses (' + S.total12m + ")</label><div class=\"ba-acao\">" + S.porMotivo.map((m) => '<span class="chip c-neu">' + esc(m.motivo) + " · " + m.n + "</span>").join("") + "</div>";
+  if (S.revisados.length) h += '<details style="margin-top:10px"><summary class="muted" style="cursor:pointer">Já revisados (' + S.revisados.length + ")</summary>" + S.revisados.map((d) => item(d, false)).join("") + "</details>";
+  return h + "</div>";
+}
+async function revisarBA(t) {
+  const acao = t.dataset.barev, id = t.dataset.id, nota = ($("nota-" + id) || {}).value || "";
+  const pergunta = { prontuario: "Gerar o PDF e anexar na aba Arquivos deste paciente no V Saúde?", arquivar: "Arquivar sem lançar no prontuário? O paciente continua fora da lista.", devolver: "Devolver o paciente à lista da busca ativa?" }[acao];
+  if (!confirm(pergunta)) return;
+  t.disabled = true; const txt = t.textContent; t.textContent = "Aguarde…";
+  try { const r = await call("revisarSaidaBusca", K, id, acao, nota); if (r.arquivo && acao === "prontuario") alert("Anexado no V Saúde: " + r.arquivo); carregar(); }
+  catch (e) { alert(msgErro(e)); t.disabled = false; t.textContent = txt; }
+}
 document.addEventListener("click", (ev) => {
   const t = ev.target.closest("button"); if (!t) return;
+  if (baClique(t)) return;
+  if (t.dataset.barev) { revisarBA(t); return; }
   if (t.dataset.caixa) { abrirCaixa(t.dataset.caixa); return; }
   if (t.dataset.mesano) { $("mes").value = t.dataset.mesano; carregar(); return; }
   if (t.id === "mAnt") { $("mes").value = somaMes($("mes").value, -1); carregar(); }

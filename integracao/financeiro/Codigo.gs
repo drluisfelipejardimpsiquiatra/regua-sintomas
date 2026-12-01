@@ -469,7 +469,7 @@ function painel(k, mes) {
       infusoes: soma("infusoes"), formas: formas, estimado: soma("estimado"), nEstimado: soma("nEstimado"),
       faltasVS: clinicas.reduce((s, x) => s + x.faltasVS.faltas, 0), atendidosVS: clinicas.reduce((s, x) => s + x.faltasVS.atendidos, 0),
       perdida: clinicas.reduce((s, x) => s + x.faltasVS.perdida, 0) },
-    clinicas: clinicas, pendencias: pend, buscaAtiva: reinc, ano: anual_(mes.slice(0, 4)),
+    clinicas: clinicas, pendencias: pend, buscaAtiva: semDesfecho_(reinc), saidasBA: resumoSaidasBA_(), motivosBA: MOTIVOS_SAIDA, ano: anual_(mes.slice(0, 4)),
   };
 }
 
@@ -708,7 +708,7 @@ function reincidentes_(hist, fut, hoje, horaAgora, clinica) {
   fut.filter(a => !passou(a)).forEach(a => { const k = a.pacienteId || nomeChave_(a.paciente); if (!prox[k]) prox[k] = a.data + " " + a.hora; });
   return Object.keys(P).filter(k => P[k].faltas >= 2).map(k => {
     const p = P[k], s = p.seq.join("");
-    return { clinica: clinica, paciente: p.paciente, tel: p.tel.replace(/\D/g, ""), faltas: p.faltas, atendidos: p.atendidos,
+    return { clinica: clinica, chave: k, pacienteId: /^[0-9a-f-]{36}$/i.test(k) ? k : "", paciente: p.paciente, tel: p.tel.replace(/\D/g, ""), faltas: p.faltas, atendidos: p.atendidos,
       ultimaFalta: p.ultimaFalta, faltouUltima: /F$/.test(s), faltouDuasUltimas: /FF$/.test(s), proxima: prox[k] || "" };
   }).sort((x, y) => (+y.faltouDuasUltimas - +x.faltouDuasUltimas) || (+!y.proxima - +!x.proxima) || (y.faltas - x.faltas) || y.ultimaFalta.localeCompare(x.ultimaFalta));
 }
@@ -723,7 +723,162 @@ function buscaAtiva(k, c) {
   const ag = agendas_(pedidos), lista = [];
   cods.forEach((x, i) => lista.push.apply(lista, reincidentes_(ag[2 * i], ag[2 * i + 1], hoje, hora, CLINICAS[x].nome)));
   lista.sort((x, y) => (+y.faltouDuasUltimas - +x.faltouDuasUltimas) || (+!y.proxima - +!x.proxima) || (y.faltas - x.faltas) || y.ultimaFalta.localeCompare(x.ultimaFalta));
-  return { clinica: Object.assign({ cod: cod }, C), todas: cods.length > 1, lista: lista };
+  const nomes = cods.map(x => CLINICAS[x].nome);
+  return { clinica: Object.assign({ cod: cod }, C), todas: cods.length > 1, lista: semDesfecho_(lista), motivos: MOTIVOS_SAIDA,
+    recentes: desfechos_().filter(d => nomes.indexOf(d.clinica) >= 0 && d.data >= somaDiasStr_(hoje, -60))
+      .map(d => ({ id: d.id, data: d.data, clinica: d.clinica, paciente: d.paciente, motivo: d.motivo, situacao: d.situacao, pendente: d.situacao === SIT_BA.PEND })) };
+}
+
+// ===================== SAÍDAS DA BUSCA ATIVA =====================
+/*
+ * A secretária tira um paciente da lista com motivo + justificativa (aba "Busca ativa · saídas").
+ * Nada vai para o V Saúde sozinho: o médico revisa no painel e, se quiser, lança no prontuário
+ * um PDF de registro administrativo na aba Arquivos do paciente (FilesService/Upload, só acrescenta;
+ * não altera cadastro, agenda nem evolução).
+ * O paciente volta à lista sozinho se tiver uma falta NOVA depois da saída, se o médico devolver,
+ * ou, no caso "sem contato", depois de DIAS_SEM_CONTATO dias.
+ */
+const ABA_SAIDAS_BA = "Busca ativa · saídas";
+const CAB_SAIDAS_BA = ["ID", "Data", "Clínica", "Paciente", "ID paciente V Saúde", "Faltas (6 meses)", "Última falta", "Motivo", "Justificativa",
+  "Registrado por", "Registrado em", "Situação", "Nota do Dr.", "Revisado em", "Arquivo no V Saúde"];
+const MOTIVO_SEM_CONTATO = "Sem contato após 3 tentativas";
+const MOTIVOS_SAIDA = ["Não quer continuar o tratamento", "Vai tratar com outro profissional", "Mudou de cidade", "Questão financeira",
+  "Insatisfeito com o atendimento", "Sente-se melhor e não quer mais vir", "Alta combinada com o Dr.", MOTIVO_SEM_CONTATO,
+  "Telefone errado ou inexistente", "Faleceu", "Outro"];
+const DIAS_SEM_CONTATO = 90;
+const SIT_BA = { PEND: "Aguardando revisão do Dr.", PRONT: "Lançado no prontuário", ARQ: "Revisado · sem lançar", VOLTA: "Devolvido à lista" };
+
+function abaSaidasBA_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName(ABA_SAIDAS_BA);
+  if (!sh) {
+    sh = ss.insertSheet(ABA_SAIDAS_BA);
+    sh.getRange(1, 1, 1, CAB_SAIDAS_BA.length).setValues([CAB_SAIDAS_BA]).setFontWeight("bold").setBackground("#F0ECDD");
+    sh.setFrozenRows(1); sh.getRange("B:B").setNumberFormat("@"); sh.getRange("G:G").setNumberFormat("@");
+  }
+  return sh;
+}
+
+function desfechos_() {
+  abaSaidasBA_();
+  return linhas_(ABA_SAIDAS_BA).map(r => ({ id: r.ID, data: String(r.Data), clinica: r["Clínica"], paciente: r.Paciente,
+    pacienteId: String(r["ID paciente V Saúde"] || ""), faltas: r["Faltas (6 meses)"], ultimaFalta: String(r["Última falta"] || ""),
+    motivo: r.Motivo, justificativa: String(r.Justificativa || ""), por: r["Registrado por"], em: r["Registrado em"],
+    situacao: r["Situação"], nota: String(r["Nota do Dr."] || ""), revisadoEm: r["Revisado em"], arquivo: r["Arquivo no V Saúde"], _linha: r._linha }))
+    .sort((a, b) => (b.data + b.em).localeCompare(a.data + a.em));
+}
+
+/** Tira da lista quem tem saída válida: mesma pessoa, sem falta nova depois da saída, não devolvido, "sem contato" ainda no prazo. */
+function semDesfecho_(lista) {
+  const hoje = hoje_(), ult = {};
+  desfechos_().filter(d => d.situacao !== SIT_BA.VOLTA)
+    .filter(d => d.motivo !== MOTIVO_SEM_CONTATO || d.data >= somaDiasStr_(hoje, -DIAS_SEM_CONTATO))
+    .forEach(d => { const k = d.pacienteId || nomeChave_(d.paciente); if (!ult[k] || d.data > ult[k]) ult[k] = d.data; });
+  return lista.filter(p => { const d = ult[p.chave] || ult[nomeChave_(p.paciente)]; return !(d && p.ultimaFalta <= d); });
+}
+
+function podeBuscaAtiva_(k, cod) {
+  if (papel_(k) !== "MEDICO" && !CLINICAS[cod].buscaAtiva) throw new Error("A busca ativa é feita pela secretária de Praia Grande.");
+}
+
+/** Secretária (ou médico): tira o paciente da lista com motivo e justificativa. */
+function registrarSaidaBusca(k, c, o) {
+  const cod = clinicaDe_(k, c); podeBuscaAtiva_(k, cod);
+  o = o || {};
+  const motivo = String(o.motivo || ""), just = String(o.justificativa || "").replace(/\s+/g, " ").trim();
+  if (MOTIVOS_SAIDA.indexOf(motivo) < 0) throw new Error("Escolha o motivo.");
+  if (just.length < 15) throw new Error("Escreva a justificativa (pelo menos uma frase): o que o paciente disse e quem atendeu o contato.");
+  if (just.length > 1200) throw new Error("Justificativa longa demais (máx. 1.200 caracteres).");
+  const clinica = String(o.clinica || ""), pacId = String(o.pacienteId || ""), paciente = String(o.paciente || "").slice(0, 120);
+  if (!Object.keys(CLINICAS).some(x => CLINICAS[x].nome === clinica)) throw new Error("Clínica inválida.");
+  if (pacId && !/^[0-9a-f-]{36}$/i.test(pacId)) throw new Error("Paciente inválido.");
+  if (!paciente) throw new Error("Paciente sem nome.");
+  const ult = String(o.ultimaFalta || ""), quem = papel_(k) === "MEDICO" ? "Dr. Luis Felipe" : "Secretária · " + CLINICAS[cod].nome;
+  return comTrava_(() => {
+    abaSaidasBA_().appendRow([novoId_(), hoje_(), clinica, paciente, pacId, Number(o.faltas) || "", /^\d{4}-\d\d-\d\d$/.test(ult) ? ult : "",
+      motivo, just, quem, agora_(), motivo === "Alta combinada com o Dr." ? SIT_BA.ARQ : SIT_BA.PEND, "", "", ""]);
+    return true;
+  });
+}
+
+/** Secretária desfaz uma saída que ainda não foi revisada (erro de clique, paciente errado). */
+function desfazerSaidaBusca(k, c, id) {
+  const cod = clinicaDe_(k, c); podeBuscaAtiva_(k, cod);
+  return comTrava_(() => {
+    const d = desfechos_().find(x => x.id === id);
+    if (!d) return false;
+    if (papel_(k) !== "MEDICO" && d.situacao !== SIT_BA.PEND) throw new Error("O Dr. já revisou esta saída. Peça a ele para devolver o paciente à lista.");
+    abaSaidasBA_().deleteRow(d._linha);
+    return true;
+  });
+}
+
+/** Médico: revisa uma saída. acao = "prontuario" | "arquivar" | "devolver". */
+function revisarSaidaBusca(k, id, acao, nota) {
+  if (papel_(k) !== "MEDICO") throw new Error("Só o médico revisa as saídas da busca ativa.");
+  nota = String(nota || "").trim().slice(0, 1200);
+  const d = desfechos_().find(x => x.id === id);
+  if (!d) throw new Error("Registro não encontrado.");
+  if (d.situacao === SIT_BA.PRONT && acao === "prontuario") throw new Error("Já foi lançado no prontuário.");
+  let sit, arquivo = d.arquivo || "";
+  if (acao === "prontuario") { arquivo = anexarNoProntuario_(d, nota); sit = SIT_BA.PRONT; }
+  else if (acao === "arquivar") sit = SIT_BA.ARQ;
+  else if (acao === "devolver") sit = SIT_BA.VOLTA;
+  else throw new Error("Ação inválida.");
+  comTrava_(() => {
+    const sh = abaSaidasBA_(), col = n => CAB_SAIDAS_BA.indexOf(n) + 1;
+    sh.getRange(d._linha, col("Situação")).setValue(sit);
+    sh.getRange(d._linha, col("Nota do Dr.")).setValue(nota);
+    sh.getRange(d._linha, col("Revisado em")).setValue(agora_());
+    sh.getRange(d._linha, col("Arquivo no V Saúde")).setValue(arquivo);
+  });
+  return { situacao: sit, arquivo: arquivo };
+}
+
+/**
+ * Gera o PDF do registro e anexa na raiz da aba Arquivos do paciente no V Saúde.
+ * Antes, confere no V Saúde que o ID é mesmo daquele paciente (nome igual).
+ */
+function anexarNoProntuario_(d, nota) {
+  if (!d.pacienteId) throw new Error("Este paciente veio da agenda sem ID do V Saúde: anexe o registro à mão.");
+  const p = vs_("GET", "/PatientService/Get?Id=" + encodeURIComponent(d.pacienteId));
+  if (!p || nomeChave_(p.name) !== nomeChave_(d.paciente))
+    throw new Error("O cadastro do V Saúde (" + ((p && p.name) || "?") + ") não bate com o nome registrado. Nada foi enviado.");
+  const h = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const dBR = x => x ? x.slice(8, 10) + "/" + x.slice(5, 7) + "/" + x.slice(0, 4) : "—";
+  const linha = (a, b) => '<tr><td style="color:#5E5A4C;padding:5px 10px 5px 0;width:190px;vertical-align:top">' + a + '</td><td style="padding:5px 0">' + b + "</td></tr>";
+  const html = '<html><body style="font-family:Arial,sans-serif;font-size:12pt;color:#2B2A22;margin:36px">' +
+    '<div style="font-size:10pt;color:#5E5A4C">Dr. Luis Felipe Coutinho Jardim · Psiquiatria e Psicoterapia</div>' +
+    '<h2 style="font-weight:normal;margin:6px 0 2px">Registro administrativo · busca ativa</h2>' +
+    '<div style="font-size:10pt;color:#5E5A4C;margin-bottom:14px">Contato da equipe após faltas consecutivas. Não é evolução clínica.</div>' +
+    '<table style="border-collapse:collapse;font-size:11.5pt">' +
+    linha("Paciente", h(p.name)) + linha("Clínica", h(d.clinica)) +
+    linha("Faltas (últimos 6 meses)", h(d.faltas) + (d.ultimaFalta ? " · última em " + dBR(d.ultimaFalta) : "")) +
+    linha("Data do contato", dBR(d.data)) + linha("Desfecho", "<b>" + h(d.motivo) + "</b>") +
+    linha("Relato registrado", h(d.justificativa)) + linha("Registrado por", h(d.por) + " · " + h(d.em)) +
+    (nota ? linha("Observação do médico", h(nota)) : "") +
+    linha("Revisado por", "Dr. Luis Felipe Coutinho Jardim · " + agora_()) + "</table>" +
+    '<p style="font-size:9.5pt;color:#5E5A4C;margin-top:24px">Gerado pelo sistema de caixa do consultório. O relato reproduz o que foi informado à equipe; condutas clínicas constam apenas nas evoluções do prontuário.</p>' +
+    "</body></html>";
+  const nome = "Busca ativa " + d.data + " - " + d.motivo.replace(/[^\wÀ-ú ]/g, "").slice(0, 40).trim() + ".pdf";
+  const pdf = Utilities.newBlob(html, "text/html", "r.html").getAs("application/pdf").setName(nome);
+  const r = UrlFetchApp.fetch(VS_BASE + "/FilesService/Upload?parent=00000000-0000-0000-0000-000000000000&ownerPatient=" +
+      encodeURIComponent(d.pacienteId) + "&fileName=" + encodeURIComponent(nome),
+    { method: "post", muteHttpExceptions: true, headers: { "VSAUDE-API-KEY": chave_() }, payload: { file: pdf } });
+  let j = null; try { j = JSON.parse(r.getContentText()); } catch (e) {}
+  if (r.getResponseCode() >= 300 || (j && j.success === false))
+    throw new Error("V Saúde não aceitou o arquivo (" + r.getResponseCode() + "): " + ((j && j.error && j.error.message) || r.getContentText().slice(0, 150)));
+  return nome;
+}
+
+/** Painel: saídas registradas (pendentes primeiro) e contagem por motivo nos últimos 12 meses. */
+function resumoSaidasBA_() {
+  const hoje = hoje_(), todos = desfechos_(), ano = todos.filter(d => d.data >= somaDiasStr_(hoje, -365)), porMotivo = {};
+  ano.filter(d => d.situacao !== SIT_BA.VOLTA).forEach(d => { porMotivo[d.motivo] = (porMotivo[d.motivo] || 0) + 1; });
+  const out = d => { const x = Object.assign({}, d); delete x._linha; return x; };
+  return { pendentes: todos.filter(d => d.situacao === SIT_BA.PEND).map(out),
+    revisados: todos.filter(d => d.situacao !== SIT_BA.PEND).slice(0, 60).map(out),
+    porMotivo: Object.keys(porMotivo).map(m => ({ motivo: m, n: porMotivo[m] })).sort((a, b) => b.n - a.n), total12m: ano.length };
 }
 
 function somaDiasStr_(d, n) {

@@ -102,9 +102,20 @@ Rode **gerarLinks** de novo: todos os links antigos param de funcionar e a aba L
   (acompanhamento, 1ª vez, infusão), com a receita potencial perdida (faltas × preço de tabela).
 - **Busca ativa** (no painel, todas as clínicas; na aba "Busca ativa" de cada secretária, só a clínica dela):
   pacientes com **2 ou mais faltas nos últimos 6 meses**. Vem primeiro quem faltou nas 2 últimas e quem está
-  **sem retorno marcado**. O botão **WhatsApp** abre a conversa com uma mensagem pronta e acolhedora.
+  **sem próxima consulta marcada**. O botão **WhatsApp** abre a conversa com uma mensagem pronta e acolhedora.
   Quem já tem a próxima consulta marcada aparece com a data: confirmar a presença na véspera
   (e, se for a política do consultório, pedir o Pix antecipado).
+- **Tirar da lista** (secretária ou médico): para quem não quer mais vir, mudou de cidade, foi para outro profissional,
+  não atende após 3 tentativas etc. Abre o **motivo** (lista fixa) e uma **justificativa obrigatória**: o que o paciente
+  disse, quando e por qual meio, sem opinião nem diagnóstico. Fica na aba **"Busca ativa · saídas"** (criada sozinha).
+  - O paciente sai da lista na hora e **volta sozinho** se faltar de novo depois disso; no motivo "Sem contato após 3 tentativas",
+    volta também depois de 90 dias. Enquanto o Dr. não revisou, a secretária pode **desfazer**.
+  - **Painel → "Saídas da busca ativa"**: o médico revisa cada caso e escolhe **Lançar no prontuário**, **Só arquivar**
+    ou **Devolver à lista**, com uma observação opcional. Mostra também a contagem por motivo nos últimos 12 meses.
+  - **Lançar no prontuário** gera um PDF de *registro administrativo* (paciente, clínica, faltas, desfecho, relato, quem registrou,
+    observação e revisão do médico) e o anexa na raiz da aba **Arquivos** do paciente no V Saúde (`FilesService/Upload`).
+    Antes, confere no V Saúde que o ID é daquele paciente (nome igual); se não bater, nada é enviado.
+    **Não altera** evolução, cadastro nem agenda. Só acontece quando o médico clica.
 - As 9 consultas ao V Saúde do painel são feitas em paralelo; a página leva alguns segundos para abrir.
 
 ## Foto do fechamento e conferência das 18:30
