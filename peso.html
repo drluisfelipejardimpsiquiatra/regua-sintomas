@@ -10,35 +10,54 @@
 <link rel="stylesheet" href="marca/marca.css?v=2">
 <link rel="icon" href="marca/simbolo.svg" type="image/svg+xml">
 <meta name="theme-color" content="#656635">
+<!--
+  Meu peso + Mapa da pressão (link pessoal: peso.html?c=CÓDIGO&n=Nome[&m=1|0][&aba=pa])
+    m=1  → paciente usa medicação para emagrecer (mostra adesão, fome e efeitos gastrointestinais)
+    m=0  → acompanhamento sem medicação emagrecedora (mostra hábitos, compulsão, sono)
+    aba=pa → abre direto na aba da pressão
+  Envio: mesmo Google Forms dos outros apps (código + texto "v1;e=peso;..." ou "v1;e=pa;...").
+  O histórico dos gráficos fica só neste aparelho (localStorage).
+-->
 <style>
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-body);-webkit-font-smoothing:antialiased}
-.wrap{max-width:560px;margin:0 auto;padding:18px 16px 40px}
-.item,.card,.total,.msg,.done,.err{box-shadow:var(--shadow-card);border-color:transparent!important}
+.wrap{max-width:560px;margin:0 auto;padding:6px 16px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.card,.msg{box-shadow:var(--shadow-card)}
 h2,.card h2{font-family:var(--f-display);font-weight:500}
 header h1{font:500 30px/1.15 var(--f-display);margin:10px 0 2px;color:var(--on-bg);letter-spacing:.005em}
 header p{margin:6px 0 0;color:var(--on-bg-soft);line-height:1.45;font-size:15px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:12px 0}
-.card h2{font-size:17px;margin:0 0 4px;font-weight:800}
-.sub{font-size:13px;color:var(--soft);margin-top:2px;line-height:1.4}
+nav.tabs{position:sticky;top:0;z-index:5;background:var(--bg);display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:10px 0;margin-top:8px}
+nav.tabs button{font:700 15px var(--f-body);min-height:44px;border-radius:999px;border:0;background:rgba(242,241,240,.16);color:var(--on-bg);cursor:pointer;padding:6px 4px}
+nav.tabs button[aria-selected="true"]{background:var(--accent);color:var(--on-accent)}
+.card{background:var(--card);border-radius:16px;padding:14px 16px;margin:12px 0}
+.card h2{font-size:19px;margin:0 0 4px}
+.card h3{font-size:16px;margin:14px 0 2px;font-weight:800}
+.sub{font-size:13.5px;color:var(--soft);margin-top:2px;line-height:1.45}
 label{display:block;font-weight:700;font-size:15px;margin:12px 0 4px}
 label small{font-weight:500;color:var(--soft)}
-input[type=number],input[type=date],textarea{width:100%;font:16px var(--f-body);padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:var(--field);color:var(--ink)}
-input.big{font-size:28px;font-weight:800;text-align:center;padding:12px}
+input[type=text],input[type=date],textarea{width:100%;font:16px var(--f-body);padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:var(--field);color:var(--ink)}
+input.big{font-size:28px;font-weight:800;text-align:center;padding:12px;font-variant-numeric:tabular-nums}
+textarea{min-height:70px;resize:vertical}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .grid2 label{margin-top:8px;font-size:14px}
 .opts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-.opts button{flex:1 1 auto;border:2px solid var(--line);background:var(--field);color:var(--ink);border-radius:12px;padding:10px 12px;font:700 15px var(--f-body);cursor:pointer}
+.opts button{flex:1 1 auto;border:2px solid var(--line);background:var(--field);color:var(--ink);border-radius:12px;padding:10px 12px;font:700 15px var(--f-body);cursor:pointer;min-height:44px}
 .opts button.on{border-color:var(--accent);background:var(--accent);color:var(--on-accent)}
 .opts.chips button{flex:0 1 auto;font-size:14px;padding:8px 12px}
+button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 details summary{cursor:pointer;font-weight:800;font-size:16px;list-style:none;display:flex;align-items:center;gap:4px}
+details summary::-webkit-details-marker{display:none}
 details summary small{margin-right:auto}
 details summary::after{content:"+";font-size:22px;color:var(--brand)}
 details[open] summary::after{content:"–"}
-.alert{background:var(--alert-bg);border:1px solid var(--alert-line);color:var(--alert-ink);border-radius:12px;padding:12px 14px;margin-top:10px;font-size:14px;line-height:1.45}
+.alert{background:var(--alert-bg);border:1px solid var(--alert-line);color:var(--alert-ink);border-radius:12px;padding:12px 14px;margin-top:10px;font-size:14.5px;line-height:1.45}
 .alert b{color:var(--alert-ink)}
-#send{width:100%;border:0;border-radius:999px;padding:16px;font:800 17px var(--f-body);background:var(--accent);color:var(--on-accent);box-shadow:var(--shadow-card);cursor:pointer;margin-top:10px}
-#send:disabled{opacity:.55}
+.info{background:var(--brand-soft);border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.5;margin-top:10px}
+.info ol,.info ul{margin:6px 0 0;padding-left:20px}.info li{margin:3px 0}
+.btn{width:100%;border:0;border-radius:999px;padding:16px;font:800 17px var(--f-body);background:var(--accent);color:var(--on-accent);box-shadow:var(--shadow-card);cursor:pointer;margin-top:10px}
+.btn:disabled{opacity:.55}
+.lnk{border:0;background:none;color:var(--brand);font:700 15px var(--f-body);cursor:pointer;text-decoration:underline;padding:8px 0}
 .note{font-size:13px;color:var(--on-bg-soft);line-height:1.45;margin-top:14px;text-align:center}
 .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
 .kpi{background:var(--brand-soft);border-radius:12px;padding:8px 10px;text-align:center}
@@ -51,126 +70,284 @@ th,td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right}
 th:first-child,td:first-child{text-align:left}
 th{color:var(--soft);font-weight:700;font-size:12px}
 .down{color:var(--ok);font-weight:800}.up{color:var(--bad-text);font-weight:800}
-.msg{display:none;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px 18px;text-align:center;margin-top:16px}
+.msg{display:none;background:var(--card);border-radius:16px;padding:22px 18px;text-align:center;margin-top:16px}
 .msg h2{margin:0 0 8px}
-.done h2{color:var(--ok)}
+.done h2,.ok{color:var(--ok)}
 footer{text-align:center;color:var(--on-bg-soft);font-size:12px;margin-top:24px;line-height:1.5}
 .err-in{border-color:var(--bad)!important}
-.done .note,.err .note,.msg .note{color:var(--soft)}
+.msg .note{color:var(--soft)}
+/* pressão */
+.med{display:grid;grid-template-columns:auto 1fr 1fr 1fr;gap:8px;align-items:end;margin-top:8px}
+.med .n{font-weight:800;color:var(--soft);padding-bottom:13px;font-size:14px}
+.med label{margin:0;font-size:12.5px;color:var(--soft);font-weight:700}
+.med input{text-align:center;font-size:20px;font-weight:800;padding:10px 4px;font-variant-numeric:tabular-nums}
+.grade{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:10px;text-align:center;font-size:12px}
+.grade .dia{color:var(--soft);font-weight:700}
+.grade .s{border-radius:8px;padding:6px 0;background:var(--field);border:1px solid var(--line);font-weight:800;color:var(--soft)}
+.grade .s.f{background:var(--ok);border-color:var(--ok);color:var(--ok-ink)}
+.grade .s.h{outline:2px solid var(--accent)}
 </style>
 </head>
 <body>
 <div class="marca-faixa"><svg class="simbolo" viewBox="0 0 110 155" aria-hidden="true"><path d="M0 0H108V42L97 62 75 77 103 93 110 112V155H3V113L13 93 35 77 8 62 0 42Z"/></svg><p class="nome">Dr. Luis Felipe Jardim</p><div class="cargo">Psiquiatria · Psicoterapia</div></div>
 <div class="wrap">
   <header>
-    <h1>Meu peso</h1>
-    <p>Anote uma vez por semana, de preferência no mesmo dia e horário (em jejum, ao acordar, depois de ir ao banheiro). Leva 1 minuto.</p>
+    <h1 id="tit">Meu peso</h1>
+    <p id="intro">Anote uma vez por semana, de preferência no mesmo dia e horário (em jejum, ao acordar, depois de ir ao banheiro). Leva 1 minuto.</p>
   </header>
 
-  <section class="card" id="evolucao" hidden>
-    <h2>Minha evolução</h2>
-    <div class="kpis">
-      <div class="kpi"><span>Início</span><b id="kIni">—</b></div>
-      <div class="kpi"><span>Agora</span><b id="kAt">—</b></div>
-      <div class="kpi"><span>Já perdi</span><b id="kDif">—</b></div>
+  <nav class="tabs" role="tablist" id="tabs">
+    <button role="tab" data-t="peso" aria-selected="true">Peso</button>
+    <button role="tab" data-t="pa" aria-selected="false">Pressão arterial</button>
+  </nav>
+
+  <!-- ======================= PESO ======================= -->
+  <section id="t-peso">
+    <section class="card" id="evolucao" hidden>
+      <h2>Minha evolução</h2>
+      <div class="kpis">
+        <div class="kpi"><span>Início</span><b id="kIni">—</b></div>
+        <div class="kpi"><span>Agora</span><b id="kAt">—</b></div>
+        <div class="kpi"><span>Variação</span><b id="kDif">—</b></div>
+      </div>
+      <div id="graf"></div>
+      <div class="sub" id="imc"></div>
+      <table id="tab"></table>
+      <div class="sub" style="margin-top:8px">O gráfico fica guardado neste celular. Seu médico recebe todos os registros.</div>
+    </section>
+
+    <div id="form">
+      <section class="card">
+        <label for="data" style="margin-top:0">Data da pesagem</label>
+        <input type="date" id="data">
+        <label for="kg">Peso de hoje <small>(kg)</small></label>
+        <input type="text" id="kg" class="big" inputmode="decimal" data-min="30" data-max="350" placeholder="00,0" autocomplete="off">
+        <label for="cin">Circunferência da cintura <small>(cm, opcional: na altura do umbigo)</small></label>
+        <input type="text" id="cin" inputmode="decimal" data-min="40" data-max="250" autocomplete="off">
+      </section>
+
+      <section class="card">
+        <h2>Você usa medicação para emagrecer?</h2>
+        <div class="sub">Por exemplo: caneta semanal (semaglutida, tirzepatida) ou comprimido diário para o peso. Remédios psiquiátricos não contam aqui.</div>
+        <div class="opts" id="trat">
+          <button type="button" data-v="med">Sim, uso</button>
+          <button type="button" data-v="sem">Não uso</button>
+        </div>
+      </section>
+
+      <!-- só para quem usa medicação para o peso -->
+      <section class="card" id="blocoMed" hidden>
+        <h2>Medicação desta semana</h2>
+        <div class="opts" id="ad">
+          <button type="button" data-v="s">Tomei/apliquei certinho</button>
+          <button type="button" data-v="p">Esqueci alguma dose</button>
+          <button type="button" data-v="n">Não usei esta semana</button>
+        </div>
+        <h3>Efeitos que senti nesta semana</h3>
+        <div class="sub">Marque todos que aconteceram. Se nada, marque “Nenhum”.</div>
+        <div class="opts chips" id="ef">
+          <button type="button" data-v="nenhum">Nenhum</button>
+          <button type="button" data-v="nau">Enjoo</button>
+          <button type="button" data-v="vom">Vômito</button>
+          <button type="button" data-v="con">Intestino preso</button>
+          <button type="button" data-v="dia">Diarreia</button>
+          <button type="button" data-v="azi">Azia / refluxo</button>
+          <button type="button" data-v="dab">Dor na barriga</button>
+          <button type="button" data-v="cans">Cansaço / fraqueza</button>
+          <button type="button" data-v="ton">Tontura</button>
+          <button type="button" data-v="cab">Queda de cabelo</button>
+          <button type="button" data-v="hum">Tristeza / ansiedade</button>
+          <button type="button" data-v="out">Outro</button>
+        </div>
+        <div id="intBox" hidden>
+          <label>Quanto isso atrapalhou?</label>
+          <div class="opts" id="fx">
+            <button type="button" data-v="1">Pouco</button>
+            <button type="button" data-v="2">Moderado</button>
+            <button type="button" data-v="3">Muito</button>
+          </div>
+        </div>
+        <div class="alert" id="alerta" hidden><b>Atenção:</b> dor forte na barriga que não passa (às vezes indo para as costas), vômitos que não param, não conseguir beber líquidos ou urinar muito pouco precisam de avaliação <b>no mesmo dia</b>: procure o pronto-atendimento e avise o consultório.</div>
+      </section>
+
+      <!-- para todos -->
+      <section class="card" id="blocoSemana" hidden>
+        <h2>Como foi a semana</h2>
+        <label>Fome / vontade de comer</label>
+        <div class="opts" id="ap">
+          <button type="button" data-v="1">Bem menor</button>
+          <button type="button" data-v="2">Um pouco menor</button>
+          <button type="button" data-v="3">Igual</button>
+          <button type="button" data-v="4">Maior</button>
+        </div>
+        <label>Atividade física <small>(dias com 30 min ou mais: caminhada, academia, esporte)</small></label>
+        <div class="opts" id="af">
+          <button type="button" data-v="0">Nenhum</button>
+          <button type="button" data-v="1">1–2 dias</button>
+          <button type="button" data-v="2">3–4 dias</button>
+          <button type="button" data-v="3">5 ou mais</button>
+        </div>
+        <label>Sono</label>
+        <div class="opts" id="sono">
+          <button type="button" data-v="1">Bom</button>
+          <button type="button" data-v="2">Regular</button>
+          <button type="button" data-v="3">Ruim</button>
+        </div>
+
+        <!-- só para quem NÃO usa medicação para o peso -->
+        <div id="blocoSem" hidden>
+          <label>Alimentação</label>
+          <div class="opts" id="al">
+            <button type="button" data-v="1">Organizada</button>
+            <button type="button" data-v="2">Mais ou menos</button>
+            <button type="button" data-v="3">Desorganizada</button>
+          </div>
+          <label>Vezes em que comi muito, rápido, sem conseguir parar</label>
+          <div class="opts" id="comp">
+            <button type="button" data-v="0">Nenhuma</button>
+            <button type="button" data-v="1">1–2 vezes</button>
+            <button type="button" data-v="2">3 ou mais</button>
+          </div>
+          <label>O que mais pesou nesta semana <small>(marque o que valer)</small></label>
+          <div class="opts chips" id="pes">
+            <button type="button" data-v="nada">Nada em especial</button>
+            <button type="button" data-v="doce">Doces</button>
+            <button type="button" data-v="beb">Refrigerante / suco</button>
+            <button type="button" data-v="alc">Bebida alcoólica</button>
+            <button type="button" data-v="fora">Lanches / delivery</button>
+            <button type="button" data-v="noite">Beliscar à noite</button>
+            <button type="button" data-v="emo">Comer por ansiedade ou tristeza</button>
+            <button type="button" data-v="rem">Acho que um remédio aumentou minha fome</button>
+          </div>
+        </div>
+
+        <label for="obs">Quer contar algo? <small>(opcional)</small></label>
+        <textarea id="obs" maxlength="400" placeholder="Ex.: comi melhor no fim de semana; voltei a caminhar"></textarea>
+      </section>
+
+      <section class="card">
+        <details id="bio">
+          <summary>Bioimpedância <small style="font-weight:500;color:var(--soft)">&nbsp;(opcional)</small></summary>
+          <div class="sub">Só se você fez o exame ou tem balança de bioimpedância. Preencha o que tiver.</div>
+          <div class="grid2">
+            <div><label for="gc">Gordura corporal <small>%</small></label><input type="text" id="gc" inputmode="decimal" data-min="3" data-max="75"></div>
+            <div><label for="mm">Massa muscular <small>kg</small></label><input type="text" id="mm" inputmode="decimal" data-min="10" data-max="120"></div>
+            <div><label for="gv">Gordura visceral <small>nível</small></label><input type="text" id="gv" inputmode="decimal" data-min="1" data-max="60"></div>
+            <div><label for="ag">Água corporal <small>%</small></label><input type="text" id="ag" inputmode="decimal" data-min="20" data-max="80"></div>
+            <div><label for="mo">Massa óssea <small>kg</small></label><input type="text" id="mo" inputmode="decimal" data-min="0.5" data-max="10"></div>
+            <div><label for="tmb">Metabolismo basal <small>kcal</small></label><input type="text" id="tmb" inputmode="numeric" data-min="600" data-max="5000"></div>
+          </div>
+        </details>
+      </section>
+
+      <section class="card">
+        <details id="alt">
+          <summary>Minha altura <small style="font-weight:500;color:var(--soft)">&nbsp;(para calcular o IMC)</small></summary>
+          <label for="altura">Altura <small>(cm)</small></label>
+          <input type="text" id="altura" inputmode="numeric" data-min="120" data-max="230" placeholder="ex.: 165">
+        </details>
+      </section>
+
+      <button class="btn" id="send">Enviar para o Dr. Luis Felipe</button>
+      <p class="note">Suas respostas vão só para o seu médico. Este não é um canal de emergência: em urgência, procure o pronto-atendimento ou ligue <b>192</b> (SAMU).</p>
     </div>
-    <div id="graf"></div>
-    <div class="sub" id="imc"></div>
-    <table id="tab"></table>
-    <div class="sub" style="margin-top:8px">O gráfico fica guardado neste celular. Seu médico recebe todos os registros.</div>
+
+    <div class="msg done" id="done">
+      <h2>Recebido, obrigado!</h2>
+      <p>Seu registro foi enviado ao Dr. Luis Felipe. Veja acima como está a sua evolução.</p>
+      <p class="note">Anote de novo daqui a uma semana, pelo mesmo link. Dúvidas: WhatsApp do consultório (48) 99209-2831.</p>
+      <button id="novo" class="lnk">Fazer outro registro</button>
+    </div>
   </section>
 
-  <div id="form">
-    <section class="card">
-      <label for="data">Data da pesagem</label>
-      <input type="date" id="data">
-      <label for="kg">Peso de hoje <small>(kg)</small></label>
-      <input type="number" id="kg" class="big" inputmode="decimal" step="0.1" min="30" max="350" placeholder="00,0">
-      <label for="cin">Circunferência da cintura <small>(cm, opcional: na altura do umbigo)</small></label>
-      <input type="number" id="cin" inputmode="decimal" step="0.5" min="40" max="250">
+  <!-- ======================= PRESSÃO ======================= -->
+  <section id="t-pa" hidden>
+    <section class="card" id="paResumo">
+      <h2>Mapa da pressão</h2>
+      <div class="sub" id="paIntro">Durante <b>5 dias seguidos</b> (pode ir até 7), meça a pressão <b>3 vezes de manhã e 3 vezes à noite</b>. Cada quadradinho abaixo é uma sessão de medidas.</div>
+      <div class="grade" id="paGrade"></div>
+      <div class="kpis" id="paKpis" hidden>
+        <div class="kpi"><span>Média geral</span><b id="pMed">—</b></div>
+        <div class="kpi"><span>Manhã</span><b id="pMan">—</b></div>
+        <div class="kpi"><span>Noite</span><b id="pNoi">—</b></div>
+      </div>
+      <div class="sub" id="paNota"></div>
+      <div class="info ok" id="paCompleto" hidden><b>Mapa completo!</b> Você já pode parar. O Dr. Luis Felipe vai avaliar os números na próxima consulta, ou antes, se for preciso.</div>
+      <table id="paTab"></table>
+      <button class="lnk" id="paNovo" hidden>Começar um novo mapa</button>
     </section>
 
     <section class="card">
-      <h2>Medicação desta semana</h2>
-      <div class="sub">Se você usa uma medicação para o peso (caneta semanal ou comprimido diário).</div>
-      <div class="opts" id="ad">
-        <button type="button" data-v="s">Tomei/apliquei certinho</button>
-        <button type="button" data-v="p">Esqueci alguma dose</button>
-        <button type="button" data-v="n">Não usei esta semana</button>
-        <button type="button" data-v="x">Não uso medicação</button>
+      <details id="paComo">
+        <summary>Como medir certo</summary>
+        <div class="info">
+          <ol>
+            <li><b>Manhã:</b> depois de urinar, antes do café da manhã e <b>antes de tomar os remédios</b>.</li>
+            <li><b>Noite:</b> antes do jantar (ou 2 horas depois).</li>
+            <li>Nada de café, cigarro, bebida alcoólica ou exercício nos 30 minutos antes.</li>
+            <li>Fique <b>sentado 5 minutos</b> em silêncio, costas apoiadas, pernas descruzadas, pés no chão.</li>
+            <li>Braço apoiado na mesa, na altura do coração, sem roupa apertando. Use <b>sempre o mesmo braço</b>.</li>
+            <li>Não converse durante a medida. Faça as 3 medidas com <b>1 minuto</b> de intervalo.</li>
+            <li>Anote exatamente o que aparece no aparelho. Se ele mostra <b>128</b> e <b>82</b>, escreva 128 e 82 (o “12 por 8” seria 120 e 80).</li>
+          </ol>
+          Prefira aparelho automático de braço (os de pulso erram mais).
+        </div>
+      </details>
+    </section>
+
+    <section class="card" id="paConfig">
+      <h2>Antes de começar</h2>
+      <label>Você toma remédio para pressão?</label>
+      <div class="opts" id="paRem">
+        <button type="button" data-v="1">Sim</button>
+        <button type="button" data-v="0">Não</button>
       </div>
-      <label>Fome / vontade de comer nesta semana</label>
-      <div class="opts" id="ap">
-        <button type="button" data-v="1">Bem menor</button>
-        <button type="button" data-v="2">Um pouco menor</button>
-        <button type="button" data-v="3">Igual</button>
-        <button type="button" data-v="4">Maior</button>
+      <label>Braço que vai usar</label>
+      <div class="opts" id="paBraco">
+        <button type="button" data-v="e">Esquerdo</button>
+        <button type="button" data-v="d">Direito</button>
       </div>
     </section>
 
-    <section class="card">
-      <h2>Efeitos que senti nesta semana</h2>
-      <div class="sub">Marque todos que aconteceram. Se nada, marque “Nenhum”.</div>
-      <div class="opts chips" id="ef">
-        <button type="button" data-v="nenhum">Nenhum</button>
-        <button type="button" data-v="nau">Enjoo</button>
-        <button type="button" data-v="vom">Vômito</button>
-        <button type="button" data-v="con">Intestino preso</button>
-        <button type="button" data-v="dia">Diarreia</button>
-        <button type="button" data-v="azi">Azia / refluxo</button>
-        <button type="button" data-v="dab">Dor na barriga</button>
-        <button type="button" data-v="cans">Cansaço / fraqueza</button>
+    <section class="card" id="paForm">
+      <h2>Anotar medidas</h2>
+      <div class="grid2">
+        <div><label for="paData">Data</label><input type="date" id="paData"></div>
+        <div><label>Período</label>
+          <div class="opts" id="paPer" style="margin-top:0">
+            <button type="button" data-v="m">Manhã</button>
+            <button type="button" data-v="n">Noite</button>
+          </div>
+        </div>
+      </div>
+      <div id="paLinhas"></div>
+      <div class="sub" style="margin-top:6px">Máxima = sistólica (o número de cima). Mínima = diastólica (o de baixo). Pulso = batimentos (♥).</div>
+      <div id="paTomouBox" hidden>
+        <label>Já tinha tomado o remédio da pressão antes de medir?</label>
+        <div class="opts" id="paTomou">
+          <button type="button" data-v="0">Ainda não</button>
+          <button type="button" data-v="1">Já tinha tomado</button>
+        </div>
+      </div>
+      <label>Sentiu algo agora? <small>(marque o que valer)</small></label>
+      <div class="opts chips" id="paSint">
+        <button type="button" data-v="nenhum">Nada</button>
+        <button type="button" data-v="cab">Dor de cabeça</button>
         <button type="button" data-v="ton">Tontura</button>
-        <button type="button" data-v="cab">Queda de cabelo</button>
-        <button type="button" data-v="hum">Tristeza / ansiedade</button>
-        <button type="button" data-v="out">Outro</button>
+        <button type="button" data-v="pal">Palpitação</button>
+        <button type="button" data-v="vis">Vista embaçada</button>
+        <button type="button" data-v="pei">Dor ou aperto no peito</button>
+        <button type="button" data-v="ar">Falta de ar</button>
+        <button type="button" data-v="neu">Fraqueza ou formigamento de um lado / fala enrolada</button>
       </div>
-      <div id="intBox" hidden>
-        <label>Quanto isso atrapalhou?</label>
-        <div class="opts" id="fx">
-          <button type="button" data-v="1">Pouco</button>
-          <button type="button" data-v="2">Moderado</button>
-          <button type="button" data-v="3">Muito</button>
-        </div>
-      </div>
-      <div class="alert" id="alerta" hidden><b>Atenção:</b> dor forte na barriga que não passa (às vezes indo para as costas), vômitos que não param, não conseguir beber líquidos ou urinar muito pouco precisam de avaliação <b>no mesmo dia</b>: procure o pronto-atendimento e avise o consultório.</div>
-      <label for="obs">Quer contar algo? <small>(opcional)</small></label>
-      <textarea id="obs" maxlength="400" placeholder="Ex.: enjoo nos 2 dias depois da aplicação; comi melhor no fim de semana"></textarea>
+      <div class="alert" id="paUrg" hidden></div>
+      <div class="alert" id="paAviso" hidden></div>
+      <button class="btn" id="paSend">Enviar estas medidas</button>
+      <div class="info ok" id="paOk" hidden></div>
+      <p class="note" style="color:var(--soft)">Este não é um canal de emergência. Em urgência, ligue <b>192</b> (SAMU) ou procure o pronto-atendimento.</p>
     </section>
+  </section>
 
-    <section class="card">
-      <details id="bio">
-        <summary>Bioimpedância <small style="font-weight:500;color:var(--soft)">&nbsp;(opcional)</small></summary>
-        <div class="sub">Só se você fez o exame ou tem balança de bioimpedância. Preencha o que tiver.</div>
-        <div class="grid2">
-          <div><label for="gc">Gordura corporal <small>%</small></label><input type="number" id="gc" inputmode="decimal" step="0.1" min="3" max="75"></div>
-          <div><label for="mm">Massa muscular <small>kg</small></label><input type="number" id="mm" inputmode="decimal" step="0.1" min="10" max="120"></div>
-          <div><label for="gv">Gordura visceral <small>nível</small></label><input type="number" id="gv" inputmode="decimal" step="0.5" min="1" max="60"></div>
-          <div><label for="ag">Água corporal <small>%</small></label><input type="number" id="ag" inputmode="decimal" step="0.1" min="20" max="80"></div>
-          <div><label for="mo">Massa óssea <small>kg</small></label><input type="number" id="mo" inputmode="decimal" step="0.1" min="0.5" max="10"></div>
-          <div><label for="tmb">Metabolismo basal <small>kcal</small></label><input type="number" id="tmb" inputmode="numeric" step="1" min="600" max="5000"></div>
-        </div>
-      </details>
-    </section>
-
-    <section class="card">
-      <details id="alt">
-        <summary>Minha altura <small style="font-weight:500;color:var(--soft)">&nbsp;(para calcular o IMC)</small></summary>
-        <label for="altura">Altura <small>(cm)</small></label>
-        <input type="number" id="altura" inputmode="numeric" step="1" min="120" max="230" placeholder="ex.: 165">
-      </details>
-    </section>
-
-    <button id="send">Enviar para o Dr. Luis Felipe</button>
-    <p class="note">Suas respostas vão só para o seu médico. Este não é um canal de emergência: em urgência, procure o pronto-atendimento ou ligue <b>192</b> (SAMU).</p>
-  </div>
-
-  <div class="msg done" id="done">
-    <h2>Recebido, obrigado!</h2>
-    <p>Seu registro foi enviado ao Dr. Luis Felipe. Veja acima como está a sua evolução.</p>
-    <p class="note">Anote de novo daqui a uma semana, pelo mesmo link. Dúvidas: WhatsApp do consultório (48) 99209-2831.</p>
-    <button id="novo" class="opts" style="border:0;background:none;color:var(--brand);font:700 15px var(--f-body);cursor:pointer;text-decoration:underline">Fazer outro registro</button>
-  </div>
   <div class="msg" id="err">
     <h2>Link incompleto</h2>
     <p>Este link não tem o seu código pessoal. Use o link que o consultório enviou pelo WhatsApp.</p>
@@ -182,41 +359,75 @@ footer{text-align:center;color:var(--on-bg-soft);font-size:12px;margin-top:24px;
 const FORM = "https://docs.google.com/forms/d/e/1FAIpQLSe9mXjLDkPk8fOvcG7DD49wKGn_biyGz3wDrZLVA17B8jdd2g/formResponse";
 const E_COD = "entry.1044444738", E_RESP = "entry.364211632";
 const $ = (id) => document.getElementById(id);
-const cod = (new URLSearchParams(location.search).get("c") || "").trim();
+const Q = new URLSearchParams(location.search);
+const cod = (Q.get("c") || "").trim();
+const nome = (Q.get("n") || "").trim().replace(/[^\p{L} '-]/gu, "").slice(0, 30);
 const KEY = "peso:" + cod;
 const hojeISO = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+const somaDias = (iso, n) => { const d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
 const br = (n, d = 1) => n == null || isNaN(n) ? "—" : n.toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
 const dBR = (iso) => iso.slice(8, 10) + "/" + iso.slice(5, 7);
+// campos de texto com teclado numérico: aceita vírgula (o type=number falha com "82,4" em alguns celulares)
 const num = (id) => { const v = $(id).value.trim().replace(",", "."); if (v === "") return null; const n = Number(v); return isFinite(n) ? n : NaN; };
+const valido = (id) => { const v = num(id); return v != null && !isNaN(v) && v >= +$(id).dataset.min && v <= +$(id).dataset.max ? v : null; };
 
 // histórico guardado só neste aparelho
 function lerHist() { try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { return {}; } }
 function gravarHist(h) { try { localStorage.setItem(KEY, JSON.stringify(h)); } catch (e) {} }
 let H = lerHist(); H.regs = H.regs || [];
+H.pa = H.pa || { ses: [], ant: [] };
 
-// botões de escolha
+async function envia(partes) {
+  const fd = new URLSearchParams(); fd.set(E_COD, cod); fd.set(E_RESP, partes.join(";"));
+  await fetch(FORM, { method: "POST", mode: "no-cors", body: fd });
+}
+
+// botões de escolha (únicos ou múltiplos; "nenhum"/"nada" limpa os demais)
 const escolha = {};
-function grupo(id, multi) {
+function grupo(id, multi, aoMudar) {
   const box = $(id); escolha[id] = multi ? [] : null;
   box.addEventListener("click", (e) => {
     const b = e.target.closest("button"); if (!b) return;
-    const v = b.dataset.v;
-    if (!multi) { escolha[id] = escolha[id] === v ? null : v; box.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x.dataset.v === escolha[id])); }
+    const v = b.dataset.v, excl = (x) => x === "nenhum" || x === "nada";
+    if (!multi) escolha[id] = escolha[id] === v ? null : v;
     else {
       let s = new Set(escolha[id]);
-      if (v === "nenhum") s = s.has("nenhum") ? new Set() : new Set(["nenhum"]);
-      else { s.delete("nenhum"); s.has(v) ? s.delete(v) : s.add(v); }
+      if (excl(v)) s = s.has(v) ? new Set() : new Set([v]);
+      else { [...s].filter(excl).forEach((x) => s.delete(x)); s.has(v) ? s.delete(v) : s.add(v); }
       escolha[id] = [...s];
-      box.querySelectorAll("button").forEach((x) => x.classList.toggle("on", s.has(x.dataset.v)));
     }
-    atualizaEfeitos();
+    marca(id); if (aoMudar) aoMudar();
   });
 }
-grupo("ad"); grupo("ap"); grupo("ef", true); grupo("fx");
+function marca(id) { const v = escolha[id]; $(id).querySelectorAll("button").forEach((x) => x.classList.toggle("on", Array.isArray(v) ? v.includes(x.dataset.v) : x.dataset.v === v)); }
+function define(id, v) { escolha[id] = v; marca(id); }
+
+/* ---------------- abas ---------------- */
+function aba(t) {
+  document.querySelectorAll("#tabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.t === t)));
+  $("t-peso").hidden = t !== "peso"; $("t-pa").hidden = t !== "pa";
+  $("tit").textContent = t === "pa" ? "Minha pressão" : "Meu peso";
+  $("intro").textContent = t === "pa"
+    ? "Um “mapa” da sua pressão feito em casa, com o seu aparelho. Siga o passo a passo para os números valerem."
+    : (nome ? nome + ", a" : "A") + "note uma vez por semana, de preferência no mesmo dia e horário (em jejum, ao acordar, depois de ir ao banheiro). Leva 1 minuto.";
+  try { localStorage.setItem(KEY + ":aba", t); } catch (e) {}
+}
+$("tabs").onclick = (e) => { const b = e.target.closest("button"); if (b) { aba(b.dataset.t); scrollTo(0, 0); } };
+
+/* ================= PESO ================= */
+grupo("trat", false, () => { H.trat = escolha.trat; gravarHist(H); mostraTrat(); });
+grupo("ad"); grupo("ap"); grupo("af"); grupo("sono"); grupo("al"); grupo("comp"); grupo("pes", true);
+grupo("ef", true, atualizaEfeitos); grupo("fx", false, atualizaEfeitos);
+function mostraTrat() {
+  const t = escolha.trat;
+  $("blocoMed").hidden = t !== "med";
+  $("blocoSem").hidden = t !== "sem";
+  $("blocoSemana").hidden = !t;
+  $("obs").placeholder = t === "med" ? "Ex.: enjoo nos 2 dias depois da aplicação; comi melhor no fim de semana" : "Ex.: comi melhor no fim de semana; voltei a caminhar";
+}
 function atualizaEfeitos() {
   const ef = escolha.ef || [];
-  const algum = ef.length && !ef.includes("nenhum");
-  $("intBox").hidden = !algum;
+  $("intBox").hidden = !(ef.length && !ef.includes("nenhum"));
   $("alerta").hidden = !(ef.includes("dab") || (ef.includes("vom") && escolha.fx === "3"));
 }
 
@@ -227,7 +438,8 @@ function desenha() {
   $("evolucao").hidden = false;
   const ini = r[0].kg, at = r[r.length - 1].kg, dif = at - ini, pct = dif / ini * 100;
   $("kIni").textContent = br(ini) + " kg"; $("kAt").textContent = br(at) + " kg";
-  $("kDif").innerHTML = r.length > 1 ? `<span class="${dif <= 0 ? "down" : "up"}">${dif <= 0 ? "" : "+"}${br(dif)} kg</span><br><span style="font-size:13px">${dif <= 0 ? "" : "+"}${br(pct)}%</span>` : "—";
+  const sinal = dif > 0 ? "+" : "";
+  $("kDif").innerHTML = r.length > 1 ? `<span class="${dif <= 0 ? "down" : "up"}">${sinal}${br(dif)} kg</span><br><span style="font-size:13px">${sinal}${br(pct)}%</span>` : "—";
   const alt = Number(H.altura) || null;
   $("imc").textContent = alt ? `IMC atual: ${br(at / Math.pow(alt / 100, 2))} (altura ${alt} cm)` : "";
   const W = 520, Hh = 200, pl = 38, pr = 12, pt = 14, pb = 26;
@@ -247,40 +459,37 @@ function desenha() {
   [...new Set(Array.from({ length: n }, (_, i) => r[Math.round(i * (r.length - 1) / Math.max(n - 1, 1))]))].forEach((p) => g += `<text x="${x(p.d)}" y="${Hh - 8}" text-anchor="middle">${dBR(p.d)}</text>`);
   $("graf").innerHTML = `<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Gráfico do meu peso">${g}</svg>`;
   const ult = r.slice(-6).reverse();
-  $("tab").innerHTML = `<tr><th>Data</th><th>Peso</th><th>Na semana</th><th>Gordura</th></tr>` + ult.map((p) => {
+  $("tab").innerHTML = `<tr><th>Data</th><th>Peso</th><th>Na semana</th><th>Cintura</th></tr>` + ult.map((p) => {
     const i = r.indexOf(p), ant = i > 0 ? r[i - 1] : null, d = ant ? p.kg - ant.kg : null;
-    return `<tr><td>${dBR(p.d)}</td><td>${br(p.kg)} kg</td><td class="${d == null ? "" : d <= 0 ? "down" : "up"}">${d == null ? "—" : (d > 0 ? "+" : "") + br(d)}</td><td>${p.gc != null ? br(p.gc) + "%" : "—"}</td></tr>`;
+    return `<tr><td>${dBR(p.d)}</td><td>${br(p.kg)} kg</td><td class="${d == null ? "" : d <= 0 ? "down" : "up"}">${d == null ? "—" : (d > 0 ? "+" : "") + br(d)}</td><td>${p.cin != null ? br(p.cin, 0) + " cm" : "—"}</td></tr>`;
   }).join("");
 }
 
-// início
-if (!/^[A-Za-z0-9]{6,16}$/.test(cod)) { $("form").style.display = "none"; $("err").style.display = "block"; }
-$("data").value = hojeISO(); $("data").max = hojeISO();
-if (H.altura) $("altura").value = H.altura;
-desenha();
-
 $("send").onclick = async () => {
   ["kg", "data"].forEach((k) => $(k).classList.remove("err-in"));
-  const kg = num("kg"), d = $("data").value;
-  if (kg == null || isNaN(kg) || kg < 30 || kg > 350) { $("kg").classList.add("err-in"); $("kg").focus(); alert("Confira o peso: use números, como 82,4."); return; }
-  if (!d || !$("data").validity.valid) { $("data").classList.add("err-in"); return; }
-  if (!(escolha.ef || []).length) { alert("Marque os efeitos da semana, ou “Nenhum”."); $("ef").scrollIntoView({ behavior: "smooth", block: "center" }); return; }
+  const kg = valido("kg"), d = $("data").value;
+  if (kg == null) { $("kg").classList.add("err-in"); $("kg").focus(); alert("Confira o peso: use números, como 82,4."); return; }
+  if (!d || d > hojeISO()) { $("data").classList.add("err-in"); alert("Confira a data da pesagem."); return; }
+  if (!escolha.trat) { alert("Responda se você usa medicação para emagrecer."); $("trat").scrollIntoView({ behavior: "smooth", block: "center" }); return; }
+  if (escolha.trat === "med" && !(escolha.ef || []).length) { alert("Marque os efeitos da semana, ou “Nenhum”."); $("ef").scrollIntoView({ behavior: "smooth", block: "center" }); return; }
   const opc = {};
-  for (const k of ["cin", "gc", "mm", "gv", "ag", "mo", "tmb"]) { const v = num(k); if (v != null && !isNaN(v) && v >= +$(k).min && v <= +$(k).max) opc[k] = v; }
-  const alt = num("altura"); if (alt && alt >= 120 && alt <= 230) { H.altura = alt; opc.alt = alt; }
+  for (const k of ["cin", "gc", "mm", "gv", "ag", "mo", "tmb"]) { const v = valido(k); if (v != null) opc[k] = v; }
+  const alt = valido("altura"); if (alt) { H.altura = alt; opc.alt = alt; }
   const reg = { d, kg, ts: Date.now(), ...opc };
-  const partes = ["v1", "e=peso", "d=" + d, "kg=" + kg];
+  const partes = ["v1", "e=peso", "d=" + d, "kg=" + kg, "trat=" + escolha.trat];
   for (const k in opc) partes.push(k + "=" + opc[k]);
-  if (escolha.ad) partes.push("ad=" + escolha.ad);
-  if (escolha.ap) partes.push("ap=" + escolha.ap);
-  partes.push("ef=" + (escolha.ef || []).join(","));
-  if (escolha.fx) partes.push("fx=" + escolha.fx);
+  const campos = escolha.trat === "med" ? ["ad", "ap", "af", "sono"] : ["ap", "af", "sono", "al", "comp"];
+  campos.forEach((k) => { if (escolha[k] != null) partes.push(k + "=" + escolha[k]); });
+  if (escolha.trat === "med") { partes.push("ef=" + escolha.ef.join(",")); if (escolha.fx) partes.push("fx=" + escolha.fx); }
+  else if ((escolha.pes || []).length) partes.push("pes=" + escolha.pes.join(","));
+  // variação desde o 1º registro guardado neste aparelho (ajuda a triagem: ganho ≥ 7% é clinicamente relevante)
+  const prim = H.regs.slice().sort((a, b) => a.d < b.d ? -1 : 1)[0];
+  if (prim && prim.d < d) partes.push("var=" + (Math.round((kg - prim.kg) / prim.kg * 1000) / 10) + "%desde" + prim.d);
   const obs = $("obs").value.trim().slice(0, 400); if (obs) partes.push("obs=" + encodeURIComponent(obs));
   partes.push("ts=" + reg.ts);
   const btn = $("send"); btn.disabled = true; btn.textContent = "Enviando…";
-  const fd = new URLSearchParams(); fd.set(E_COD, cod); fd.set(E_RESP, partes.join(";"));
   try {
-    await fetch(FORM, { method: "POST", mode: "no-cors", body: fd });
+    await envia(partes);
     H.regs = H.regs.filter((x) => x.d !== d).concat(reg); gravarHist(H); desenha();
     $("form").style.display = "none"; $("done").style.display = "block"; scrollTo(0, 0);
   } catch (e) {
@@ -289,6 +498,149 @@ $("send").onclick = async () => {
   }
 };
 $("novo").onclick = () => { location.reload(); };
+
+/* ================= PRESSÃO (MRPA) =================
+   Protocolo: 5 dias (até 7), 3 medidas de manhã (antes do desjejum e dos remédios) e 3 à noite (antes do jantar),
+   1 min entre elas. A média exclui o 1º dia (adaptação), como no protocolo de MRPA; com só 1 dia, mostra tudo.
+   O app não classifica a pressão para o paciente: mostra os números; quem interpreta é o médico. */
+const NMED = 3;
+$("paLinhas").innerHTML = Array.from({ length: NMED }, (_, i) => `<div class="med"><div class="n">${i + 1}ª</div>
+  <div><label for="s${i}">Máxima</label><input type="text" id="s${i}" inputmode="numeric" maxlength="3" data-min="60" data-max="260" autocomplete="off"></div>
+  <div><label for="d${i}">Mínima</label><input type="text" id="d${i}" inputmode="numeric" maxlength="3" data-min="30" data-max="160" autocomplete="off"></div>
+  <div><label for="f${i}">Pulso</label><input type="text" id="f${i}" inputmode="numeric" maxlength="3" data-min="30" data-max="220" autocomplete="off"></div></div>`).join("");
+
+grupo("paRem", false, () => { H.pa.rem = escolha.paRem; gravarHist(H); $("paTomouBox").hidden = escolha.paRem !== "1"; });
+grupo("paBraco", false, () => { H.pa.braco = escolha.paBraco; gravarHist(H); });
+grupo("paPer"); grupo("paTomou"); grupo("paSint", true, avaliaPA);
+for (let i = 0; i < NMED; i++) ["s", "d", "f"].forEach((k) => $(k + i).addEventListener("input", avaliaPA));
+
+function leituras() {
+  const l = [];
+  for (let i = 0; i < NMED; i++) {
+    const s = valido("s" + i), d = valido("d" + i), f = valido("f" + i);
+    const vazio = !$("s" + i).value.trim() && !$("d" + i).value.trim();
+    l.push({ i, s, d, f, vazio, ok: s != null && d != null && s > d });
+  }
+  return l;
+}
+function avaliaPA() {
+  const l = leituras().filter((x) => x.ok), sint = escolha.paSint || [];
+  const urg = [], av = [];
+  const alta = l.some((x) => x.s >= 180 || x.d >= 110);
+  const sintGrave = sint.some((s) => ["pei", "ar", "neu"].includes(s));
+  if (sintGrave) urg.push("<b>Dor no peito, falta de ar, fraqueza ou formigamento de um lado do corpo, ou fala enrolada</b> podem ser sinais de emergência. <b>Ligue 192 (SAMU)</b> ou vá ao pronto-atendimento agora, mesmo que a pressão não esteja muito alta.");
+  if (alta) urg.push(`<b>Pressão muito alta</b> (máxima 180 ou mais, ou mínima 110 ou mais). Fique sentado, calmo, e meça de novo em 5 minutos. Se continuar alta e aparecer dor de cabeça forte, vista embaçada, dor no peito, falta de ar ou fraqueza de um lado: <b>pronto-atendimento ou 192</b>. Sem esses sintomas, <b>avise o consultório hoje</b> pelo WhatsApp.`);
+  if (l.some((x) => x.s < 90)) av.push("<b>Pressão baixa</b> (máxima abaixo de 90). Se tiver tontura ou sensação de desmaio, sente ou deite, levante devagar e avise o consultório hoje.");
+  if (l.some((x) => x.f != null && (x.f > 120 || x.f < 45))) av.push("<b>Pulso fora do habitual</b> em repouso (acima de 120 ou abaixo de 45). Meça de novo depois de 5 minutos sentado; se continuar, avise o consultório hoje.");
+  $("paUrg").hidden = !urg.length; $("paUrg").innerHTML = urg.join("<br><br>");
+  $("paAviso").hidden = !av.length; $("paAviso").innerHTML = av.join("<br><br>");
+}
+
+function media(arr) { return arr.length ? Math.round(arr.reduce((a, b) => a + b, 0) / arr.length) : null; }
+function resumoPA(ses) {
+  const dias = [...new Set(ses.map((s) => s.d))].sort();
+  const usa = dias.length > 1 ? ses.filter((s) => s.d !== dias[0]) : ses;
+  const tudo = (f) => usa.flatMap((s) => s.l.map((x) => x[f === "s" ? 0 : 1]));
+  const per = (p, f) => usa.filter((s) => s.p === p).flatMap((s) => s.l.map((x) => x[f === "s" ? 0 : 1]));
+  const completos = dias.filter((d) => ses.some((s) => s.d === d && s.p === "m") && ses.some((s) => s.d === d && s.p === "n")).length;
+  return { dias, exclui1: dias.length > 1, n: usa.reduce((a, s) => a + s.l.length, 0), ms: media(tudo("s")), md: media(tudo("d")),
+    mms: media(per("m", "s")), mmd: media(per("m", "d")), mns: media(per("n", "s")), mnd: media(per("n", "d")), completos };
+}
+const pa = (s, d) => s == null ? "—" : `${s}/${d}`;
+
+function desenhaPA() {
+  const P = H.pa, ses = P.ses.slice().sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : a.p < b.p ? -1 : 1);
+  // configuração inicial
+  if (P.rem != null) define("paRem", P.rem);
+  if (P.braco) define("paBraco", P.braco);
+  $("paTomouBox").hidden = escolha.paRem !== "1";
+  // grade dos 7 dias
+  const ini = P.id || hojeISO(), hoje = hojeISO();
+  let g = "";
+  for (let i = 0; i < 7; i++) {
+    const d = somaDias(ini, i);
+    g += `<div><div class="dia">${i < 5 ? "Dia " + (i + 1) : "(" + (i + 1) + ")"}<br>${dBR(d)}</div>` + ["m", "n"].map((p) => {
+      const feito = ses.some((s) => s.d === d && s.p === p);
+      return `<div class="s${feito ? " f" : ""}${d === hoje ? " h" : ""}" style="margin-top:4px" title="${p === "m" ? "Manhã" : "Noite"}">${p === "m" ? "M" : "N"}${feito ? " ✓" : ""}</div>`;
+    }).join("") + `</div>`;
+  }
+  $("paGrade").innerHTML = g;
+  const r = resumoPA(ses);
+  $("paKpis").hidden = !ses.length;
+  $("pMed").textContent = pa(r.ms, r.md); $("pMan").textContent = pa(r.mms, r.mmd); $("pNoi").textContent = pa(r.mns, r.mnd);
+  $("paNota").textContent = !ses.length ? "" : `${r.n} medidas${r.exclui1 ? ", sem contar o 1º dia (ele serve de adaptação)" : ""}. ${r.completos} de 5 dias com manhã e noite.`;
+  $("paCompleto").hidden = r.completos < 5;
+  $("paNovo").hidden = !ses.length;
+  $("paTab").innerHTML = !ses.length ? "" : `<tr><th>Data</th><th>Período</th><th>Medidas (máx/mín)</th><th>Pulso</th></tr>` + ses.slice().reverse().map((s) =>
+    `<tr><td>${dBR(s.d)}</td><td>${s.p === "m" ? "Manhã" : "Noite"}</td><td>${s.l.map((x) => x[0] + "/" + x[1]).join(" · ")}</td><td>${media(s.l.map((x) => x[2]).filter(Boolean)) ?? "—"}</td></tr>`).join("")
+    + (P.ant.length ? P.ant.slice(-3).reverse().map((a) => `<tr><td colspan="4" style="text-align:left;color:var(--soft)">Mapa de ${dBR(a.ini)} a ${dBR(a.fim)}: média ${pa(a.ms, a.md)} (${a.n} medidas)</td></tr>`).join("") : "");
+}
+
+function limpaPA() {
+  for (let i = 0; i < NMED; i++) ["s", "d", "f"].forEach((k) => { $(k + i).value = ""; $(k + i).classList.remove("err-in"); });
+  define("paSint", []); define("paTomou", null); avaliaPA();
+  $("paData").value = hojeISO(); define("paPer", new Date().getHours() < 14 ? "m" : "n");
+}
+
+$("paSend").onclick = async () => {
+  $("paOk").hidden = true;
+  const d = $("paData").value, l = leituras();
+  if (!d || d > hojeISO()) { alert("Confira a data."); return; }
+  if (!escolha.paPer) { alert("Escolha o período: manhã ou noite."); return; }
+  let erro = false;
+  l.forEach((x) => { const errado = !x.vazio && !x.ok; ["s", "d"].forEach((k) => $(k + x.i).classList.toggle("err-in", errado)); if (errado) erro = true; });
+  if (erro) { alert("Confira as medidas marcadas: use só números, como 128 e 82. A máxima é sempre maior que a mínima."); return; }
+  const boas = l.filter((x) => x.ok);
+  if (boas.length < 2) { alert("Anote pelo menos 2 medidas (o ideal são 3, com 1 minuto entre elas)."); return; }
+  const P = H.pa;
+  if (P.ses.some((s) => s.d === d && s.p === escolha.paPer) && !confirm("Você já enviou as medidas deste período. Quer substituir pelas novas?")) return;
+  const ses = { d, p: escolha.paPer, l: boas.map((x) => [x.s, x.d, x.f || null]), sint: escolha.paSint || [], tomou: escolha.paTomou, ts: Date.now() };
+  const novas = P.ses.filter((s) => !(s.d === d && s.p === ses.p)).concat(ses);
+  const id = P.id && P.id <= d ? P.id : (P.ses.length ? [P.id, d].sort()[0] : d);
+  const r = resumoPA(novas);
+  const partes = ["v1", "e=pa", "mapa=" + id, "dia=" + (r.dias.indexOf(d) + 1), "d=" + d, "per=" + ses.p,
+    "l=" + ses.l.map((x) => x.join("/")).join(","), "sint=" + (ses.sint.join(",") || "-")];
+  if (P.rem != null) partes.push("rem=" + P.rem);
+  if (ses.tomou != null) partes.push("tomou=" + ses.tomou);
+  if (P.braco) partes.push("braco=" + P.braco);
+  partes.push("media=" + pa(r.ms, r.md), "manha=" + pa(r.mms, r.mmd), "noite=" + pa(r.mns, r.mnd), "n=" + r.n, "diascompletos=" + r.completos, "ts=" + ses.ts);
+  const btn = $("paSend"); btn.disabled = true; btn.textContent = "Enviando…";
+  try {
+    await envia(partes);
+    P.id = id; P.ses = novas; gravarHist(H);
+    limpaPA(); desenhaPA();
+    $("paOk").hidden = false;
+    $("paOk").innerHTML = `<b>Enviado!</b> ${r.completos >= 5 ? "Seu mapa está completo." : "Próxima sessão: " + (ses.p === "m" ? "hoje à noite, antes do jantar." : "amanhã de manhã, antes do café e dos remédios.")}`;
+    btn.textContent = "Enviar estas medidas";
+    $("paResumo").scrollIntoView({ behavior: "smooth" });
+  } catch (e) {
+    btn.textContent = "Tentar enviar de novo";
+    alert("Não foi possível enviar. Confira a internet e tente de novo.");
+  }
+  btn.disabled = false;
+};
+$("paNovo").onclick = () => {
+  if (!confirm("Começar um novo mapa? O atual fica guardado como resumo, e a grade volta ao dia 1.")) return;
+  const P = H.pa, r = resumoPA(P.ses);
+  if (P.ses.length) P.ant.push({ ini: r.dias[0], fim: r.dias[r.dias.length - 1], ms: r.ms, md: r.md, n: r.n });
+  P.ses = []; P.id = null; gravarHist(H); $("paOk").hidden = true; desenhaPA();
+};
+
+/* ---------------- início ---------------- */
+if (!/^[A-Za-z0-9]{6,16}$/.test(cod)) {
+  $("tabs").hidden = true; $("t-peso").hidden = true; $("t-pa").hidden = true; $("err").style.display = "block";
+} else {
+  $("data").value = hojeISO(); $("data").max = hojeISO(); $("paData").max = hojeISO();
+  if (H.altura) $("altura").value = H.altura;
+  const m = Q.get("m"), tratIni = H.trat || (m === "1" ? "med" : m === "0" ? "sem" : null);
+  if (tratIni) define("trat", tratIni);
+  mostraTrat(); desenha();
+  if (!H.pa.ses.length && !H.pa.ant.length) $("paComo").open = true;
+  limpaPA(); desenhaPA();
+  let abaIni = Q.get("aba") === "pa" ? "pa" : "peso";
+  try { if (!Q.get("aba") && localStorage.getItem(KEY + ":aba") === "pa") abaIni = "pa"; } catch (e) {}
+  aba(abaIni);
+}
 </script>
 </body>
 </html>
