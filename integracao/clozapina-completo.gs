@@ -154,22 +154,47 @@ var CLOZ = (function () {
     return max;
   }
 
+  /** Corrige trocas comuns da leitura de foto (OCR): letras no meio de números, espaços dentro de milhares. */
+  function normalizarOcr(t) {
+    return t.split("\n").map(function (l) {
+      return l
+        .replace(/(\d)[oOQ](?=[\d.,\s/]|$)/g, "$10").replace(/(\d)[oOQ](?=[\d.,\s/]|$)/g, "$10")
+        .replace(/(\d[.,])([oO0]{3})(?![A-Za-z])/g, function (m, p, z) { return p + "000"; })
+        .replace(/(\d[.,])[oO](?=[\doO])/g, "$10").replace(/(\d[.,]\d)[oO](?=[\doO])/g, "$10").replace(/(\d[.,]\d\d)[oO](?![A-Za-z])/g, "$10")
+        .replace(/(^|[\s(])[oO](?=[.,]?\d)/g, "$10")
+        .replace(/(\s)[oO](?=\s+(\/|mm|[aà]\s|%))/g, "$10")
+        .replace(/(\d)[lI|!](?=\d)/g, "$11").replace(/(^|[\s(])[lI|](?=[.,]?\d)/g, "$11")
+        .replace(/(\d)[sS](?=\d)/g, "$15")
+        .replace(/(\d)\s*([.,])\s*(\d{3})(?!\d)/g, "$1$2$3")
+        .replace(/(\b\d{1,3})\s(\d{3})(?=\s*(\/|mm|mil|$|\s))/g, "$1.$2")
+        .replace(/mm[3³*°]|mm\^3/gi, "mm³");
+    }).join("\n");
+  }
+
   /** Lê valores de um texto de laudo (PDF com texto). Heurística: o paciente sempre confirma. */
-  function lerLaudo(texto) {
+  function lerLaudo(texto, opc) {
     var t = String(texto || "").replace(/ /g, " ");
+    if (opc && opc.ocr) t = normalizarOcr(t);
     var linhas = t.split(/\n+/);
-    function numeros(s) {
-      var out = [], re = /(\d{1,3}(?:\.\d{3})+|\d+(?:,\d+)?)/g, m;
-      while ((m = re.exec(s))) { var v = m[1]; out.push(v.indexOf(".") > 0 && /\.\d{3}$/.test(v) ? Number(v.replace(/\./g, "")) : Number(v.replace(",", "."))); }
+    // números da linha: "3.550" e "236.000" são milhares; "4,32" e "1.16" são decimais
+    var UNID_MIL = /10\s*[\^'*³3º°]|1[89][º°*']|\/\s*[uµ][lLt]|mil\/|x ?10|\/nL/i;
+    function tokens(s) {
+      var out = [], re = /(\d{1,3}(?:\.\d{3})+(?!\d)|\d+[.,]\d{1,2}(?!\d)|\d+)/g, m;
+      while ((m = re.exec(s))) {
+        var v = m[1], mil = /^\d{1,3}(\.\d{3})+$/.test(v);
+        out.push({ n: mil ? Number(v.replace(/\./g, "")) : Number(v.replace(",", ".")), dec: !mil && /[.,]/.test(v) });
+      }
       return out;
     }
-    // valor absoluto plausível numa linha: maior número entre lo e hi; aceita 10³/µL (ex.: 6,5 → 6.500)
+    function numeros(s) { return tokens(s).map(function (x) { return x.n; }); }
+    // valor absoluto plausível numa linha: o primeiro entre lo e hi; em 10³/µL, decimal vira milhar (4,32 → 4.320)
     function absoluto(linha, lo, hi) {
-      var ns = numeros(linha.replace(/\d+(?:,\d+)?\s*%/g, " ")), best = null;
-      ns.forEach(function (n) {
-        var v = n;
-        if (v > 0 && v < 100 && /10\^?3|10³|mil\/|x ?10|\/nL/i.test(linha)) v = v * 1000;
-        if (v >= lo && v <= hi && (best == null)) best = v;
+      var ts = tokens(linha.replace(/\d+(?:[.,]\d+)?\s*%/g, " ")), best = null, mil = UNID_MIL.test(linha);
+      ts.forEach(function (x) {
+        var v = x.n;
+        if (mil && x.dec && v > 0 && v < 100) v = Math.round(v * 1000);
+        else if (mil && !x.dec && v < 100) return; // em 10³/µL, inteiro pequeno não é contagem (ex.: "%" lido como "4")
+        if (v >= lo && v <= hi && best == null) best = v;
       });
       return best;
     }
@@ -181,15 +206,61 @@ var CLOZ = (function () {
       }
       return null;
     }
+    // nomes tolerantes a erros de leitura de foto ("Leucócito", "Segmentado", "Ba", "Eosinófio", "Plag")
+    var RE = {
+      leuco: /l[eo]u[cç]|gl[oó]bulos brancos|\bWBC\b/i,
+      neutro: /[nm]eutr[oó0]fi[lt][oa]s?(?!.*(bast|seg))|\bANC\b/i,
+      seg: /seg[mn]en|segm/i,
+      bast: /bast|\bba\b(?!s)/i,
+      eosino: /eos[il1]n|eos[oó]/i,
+      plaq: /pla[qgu][ue]?|\bPLT\b/i
+    };
+    // porcentagem da linha (ex.: "61 %", "61,0%")
+    function pct(re) {
+      for (var i = 0; i < linhas.length; i++) if (re.test(linhas[i])) {
+        var m = linhas[i].match(/(\d{1,2}(?:,\d)?)\s*%/);
+        if (m) return Number(m[1].replace(",", "."));
+      }
+      return null;
+    }
     var r = {};
-    r.leuco = acha(/leuc[oó]cito|gl[oó]bulos brancos|\bWBC\b/i, 500, 60000);
-    r.neutro = acha(/neutr[oó]filos(?!.*(bast|seg))|\bANC\b|neutr[oó]filos totais/i, 0, 40000);
-    var seg = acha(/segmentad/i, 0, 40000), bast = acha(/bast[oõ]/i, 0, 10000);
+    r.leuco = acha(RE.leuco, 500, 60000);
+    // conferência do total de leucócitos pela fórmula: absoluto ÷ % de cada célula e soma dos absolutos
+    var FORM = [RE.seg, RE.bast, RE.eosino, /bas[oó]f|\bbas[oó](?![a-z])/i, /inf[oó]c|linf/i, /mon[oó]/i];
+    var abs = FORM.map(function (re) { return acha(re, 0, 40000); }), pcs = FORM.map(pct);
+    var estim = [];
+    abs.forEach(function (a, i) { if (a != null && pcs[i] != null && pcs[i] >= 10) estim.push(a / pcs[i] * 100); });
+    if (estim.length >= 2) {
+      estim.sort(function (a, b) { return a - b; });
+      var est = estim[Math.floor(estim.length / 2)];
+      var soma = abs.every(function (a) { return a != null; }) ? abs.reduce(function (x, y) { return x + y; }, 0) : null;
+      if (r.leuco == null || Math.abs(r.leuco - est) > 0.025 * est) {
+        // o total lido não bate com a fórmula: usa a soma (se coerente) ou a estimativa, e pede conferência
+        if (soma != null && Math.abs(soma - est) <= 0.025 * est) r.leuco = soma;
+        else if (r.leuco == null) r.leuco = Math.round(est / 10) * 10;
+        r.confira = true;
+      }
+    }
+    r.neutro = acha(RE.neutro, 0, 40000);
+    var seg = acha(RE.seg, 0, 40000), bast = acha(RE.bast, 0, 10000);
+    var pSeg = pct(RE.seg), pBast = pct(RE.bast), pNeutro = pct(RE.neutro), pEos = pct(RE.eosino);
+    // sem o absoluto, calcula pela porcentagem × leucócitos
+    if (r.leuco) {
+      if (seg == null && pSeg != null) seg = Math.round(r.leuco * pSeg / 100);
+      if (bast == null && pBast != null) bast = Math.round(r.leuco * pBast / 100);
+      if (r.neutro == null && seg == null && pNeutro != null) r.neutro = Math.round(r.leuco * pNeutro / 100);
+    }
     if (r.neutro == null && seg != null) r.neutro = seg + (bast || 0);
-    r.eosino = acha(/eosin[oó]filo/i, 0, 20000);
+    r.eosino = acha(RE.eosino, 0, 20000);
+    if (r.eosino == null && r.leuco && pEos != null) r.eosino = Math.round(r.leuco * pEos / 100);
+    // checagem cruzada: absoluto deve bater com % × leucócitos (diferença > 15% → conferir com atenção)
+    var pN = pNeutro != null ? pNeutro : (pSeg != null ? pSeg + (pBast || 0) : null);
+    if (r.leuco && r.neutro != null && pN != null && Math.abs(r.neutro - r.leuco * pN / 100) > 0.15 * r.leuco * pN / 100) r.confira = true;
+    // neutrófilos muito baixos em relação aos leucócitos, ou maiores que eles: conferir
+    if (r.leuco && r.neutro != null && (r.neutro < 0.1 * r.leuco || r.neutro > r.leuco)) r.confira = true;
     var p = null;
-    for (var i = 0; i < linhas.length && p == null; i++) if (/plaqueta|\bPLT\b/i.test(linhas[i])) {
-      numeros(linhas[i].replace(/\d+(?:,\d+)?\s*%/g, " ")).forEach(function (n) { if (p != null) return; if (n >= 10000 && n <= 1500000) p = n; else if (n >= 10 && n <= 1500 && /10\^?3|10³|mil/i.test(linhas[i])) p = n * 1000; });
+    for (var i = 0; i < linhas.length && p == null; i++) if (RE.plaq.test(linhas[i])) {
+      numeros(linhas[i].replace(/\d+(?:,\d+)?\s*%/g, " ")).forEach(function (n) { if (p != null) return; if (n >= 10000 && n <= 1500000) p = n; else if (n >= 10 && n <= 1500 && (UNID_MIL.test(linhas[i]) || /mil/i.test(linhas[i]))) p = n * 1000; });
     }
     r.plaq = p;
     var dm = t.match(/(?:colet|recebid|data d[ae] colet)[^\d]{0,30}(\d{2})\/(\d{2})\/(\d{2,4})/i) || t.match(/(\d{2})\/(\d{2})\/(20\d{2})/);
@@ -199,7 +270,7 @@ var CLOZ = (function () {
 
   return { LIMIAR: LIMIAR, NIVEL: NIVEL, EXAMES: EXAMES, SINTOMAS: SINTOMAS, exame: exame, sintoma: sintoma,
     classificar: classificar, fase: fase, proximoHemograma: proximoHemograma, agendaExames: agendaExames,
-    gravidadeSintomas: gravidadeSintomas, lerLaudo: lerLaudo, iso: iso, somaDias: somaDias, difDias: difDias, brData: brData, mil: mil };
+    gravidadeSintomas: gravidadeSintomas, lerLaudo: lerLaudo, normalizarOcr: normalizarOcr, iso: iso, somaDias: somaDias, difDias: difDias, brData: brData, mil: mil };
 })();
 if (typeof module !== "undefined" && module.exports) module.exports = CLOZ;
 
@@ -271,7 +342,7 @@ function doPost(e) {
       // exame antigo (mais de 30 dias, ou mais de 14 com outro mais novo já enviado): histórico, sem alarme
       const hojeIso = Utilities.formatDate(new Date(), "America/Sao_Paulo", "yyyy-MM-dd"), idade = CLOZ.difDias(d, hojeIso);
       const antigo = idade > 30 || (idade > 14 && temMaisNovo_(sh, c, d));
-      dados = { leuco: h.leuco, neutro: h.neutro, eosino: h.eosino, plaq: h.plaq, leitura: j.leitura === "pdf" ? "pdf" : "manual", inicio: inicio, antigo: antigo };
+      dados = { leuco: h.leuco, neutro: h.neutro, eosino: h.eosino, plaq: h.plaq, leitura: ["pdf", "foto"].indexOf(j.leitura) >= 0 ? j.leitura : "manual", inicio: inicio, antigo: antigo };
       classe = cls.nivel;
       if (cls.nivel !== "normal" && !antigo) alarme = { nivel: cls.nivel, titulo: cls.rotulo.toUpperCase(), linhas: cls.motivos };
     } else if (j.tipo === "exame") {
@@ -310,7 +381,7 @@ function avisar_(c, pac, j, d, dados, alarme, arqId) {
     "Envio: " + (j.tipo === "hemograma" ? "hemograma" : "registro de sintomas") + " · data " + CLOZ.brData(d),
     "",
     alarme.linhas.join("\n"),
-    j.tipo === "hemograma" ? "\nLeucócitos " + CLOZ.mil(dados.leuco) + " · Neutrófilos " + CLOZ.mil(dados.neutro) + (dados.eosino != null ? " · Eosinófilos " + CLOZ.mil(dados.eosino) : "") + (dados.plaq != null ? " · Plaquetas " + CLOZ.mil(dados.plaq) : "") + "\nNúmeros " + (dados.leitura === "pdf" ? "lidos do PDF e confirmados pelo paciente" : "digitados pelo paciente") + ": conferir no laudo." : "",
+    j.tipo === "hemograma" ? "\nLeucócitos " + CLOZ.mil(dados.leuco) + " · Neutrófilos " + CLOZ.mil(dados.neutro) + (dados.eosino != null ? " · Eosinófilos " + CLOZ.mil(dados.eosino) : "") + (dados.plaq != null ? " · Plaquetas " + CLOZ.mil(dados.plaq) : "") + "\nNúmeros " + ({ pdf: "lidos do PDF e confirmados pelo paciente", foto: "lidos da foto e confirmados pelo paciente" }[dados.leitura] || "digitados pelo paciente") + ": conferir no laudo." : "",
     arqId ? "Laudo: https://drive.google.com/file/d/" + arqId + "/view" : "Sem laudo anexado.",
     "",
     alarme.nivel === "suspender" ? "O app orientou o paciente a NÃO tomar a próxima dose e a falar com o consultório agora." : "",
