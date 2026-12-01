@@ -426,6 +426,9 @@ const CAB_PAINEL = ["Situação", "Paciente", "Semana", "Ritmo do hemograma", "�
   "Neutrófilos (evolução)", "Próximo hemograma", "Sintomas (últimos 14 dias)", "Peso", "Outros exames pendentes", "Laudo", "V Saúde"];
 function atualizarPainel() {
   const ss = planilha_(), hoje = Utilities.formatDate(new Date(), "America/Sao_Paulo", "yyyy-MM-dd");
+  // separadores de fórmula conforme o idioma da planilha (pt-BR: ";" entre argumentos e "\" entre colunas de matriz)
+  const ingles = /^(en|ja|zh|ko|th|he|hi)/i.test(String(ss.getSpreadsheetLocale() || "pt_BR"));
+  const SEP = ingles ? "," : ";", COL = ingles ? "," : "\\";
   const regs = ss.getSheetByName("Registros").getDataRange().getValues().slice(1).map((r) => {
     let d = {}; try { d = JSON.parse(r[4] || "{}"); } catch (e) {}
     return { codigo: String(r[1]).toUpperCase(), tipo: r[2], data: iso_(r[3]), dados: d, classe: String(r[5] || ""), arq: String(r[6] || "") };
@@ -461,13 +464,13 @@ function atualizarPainel() {
     else if (!u) { sit = "⚪ SEM EXAME"; prio = 5; }
     else { sit = "🟢 EM DIA"; prio = 6; }
     const serie = hemos.slice(-12).map((h) => h.dados.neutro).filter((v) => v != null);
-    const spark = serie.length > 1 ? '=SPARKLINE({' + serie.join(",") + '},{"charttype","line";"ymin",0;"color","#656635";"linewidth",2})' : "";
+    const spark = serie.length > 1 ? "=SPARKLINE({" + serie.join(COL) + "}" + SEP + '{"charttype"' + COL + '"line";"ymin"' + COL + '0;"color"' + COL + '"#656635";"linewidth"' + COL + "2})" : "";
     const prazo = CLOZ.brData(prox.data) + (prox.atrasoDias > 0 ? " · atrasado" : CLOZ.difDias(hoje, prox.data) <= 3 ? " · em " + Math.max(0, CLOZ.difDias(hoje, prox.data)) + "d" : "");
     return { prio: prio, nome: p.nome, linha: [sit, p.nome, sem, u && u.classe === "vigilancia" ? "2× por semana (vigilância)" : fase.replace(/ \(.*\)/, ""),
       u ? CLOZ.brData(u.data) : "—", u ? u.dados.leuco : "", u ? u.dados.neutro : "", spark, prazo,
       (grav === "ps" ? "🔴 " : grav === "hoje" ? "🟠 " : "") + nomesSint.join("; "), peso, pend.join(", "),
-      u && u.arq ? '=HYPERLINK("https://drive.google.com/file/d/' + u.arq + '/view","laudo")' : "",
-      p.idVs ? '=HYPERLINK("https://app.vsaude.com.br/patient/' + p.idVs + '","abrir")' : ""] };
+      u && u.arq ? { link: "https://drive.google.com/file/d/" + u.arq + "/view", texto: "laudo" } : "",
+      p.idVs ? { link: "https://app.vsaude.com.br/patient/" + p.idVs, texto: "abrir" } : ""] };
   }).sort((a, b) => a.prio - b.prio || (a.nome < b.nome ? -1 : 1));
 
   let sh = ss.getSheetByName("Painel");
@@ -479,8 +482,12 @@ function atualizarPainel() {
   if (linhas.length) {
     const rg = sh.getRange(3, 1, linhas.length, CAB_PAINEL.length);
     // fórmulas (minigráfico e links) vão por setFormula, que usa a sintaxe com vírgulas em qualquer idioma da planilha
-    rg.setValues(linhas.map((l) => l.linha.map((v) => typeof v === "string" && v.charAt(0) === "=" ? "" : v))).setVerticalAlignment("middle").setWrap(true);
-    linhas.forEach((l, i) => l.linha.forEach((v, j) => { if (typeof v === "string" && v.charAt(0) === "=") sh.getRange(3 + i, 1 + j).setFormula(v); }));
+    rg.setValues(linhas.map((l) => l.linha.map((v) => (typeof v === "string" && v.charAt(0) === "=") || (v && typeof v === "object") ? "" : v))).setVerticalAlignment("middle").setWrap(true);
+    linhas.forEach((l, i) => l.linha.forEach((v, j) => {
+      const cel = sh.getRange(3 + i, 1 + j);
+      if (typeof v === "string" && v.charAt(0) === "=") cel.setFormula(v);
+      else if (v && typeof v === "object") cel.setRichTextValue(SpreadsheetApp.newRichTextValue().setText(v.texto).setLinkUrl(v.link).build());
+    }));
     sh.getRange(3, 6, linhas.length, 2).setNumberFormat("#,##0");
     linhas.forEach((l, i) => {
       const cor = l.prio <= 1 ? "#F7E4D9" : l.prio <= 3 ? "#FCEFD9" : l.prio === 4 ? "#FBF6DF" : l.prio === 5 ? "#F2F1F0" : "#E3ECE7";
