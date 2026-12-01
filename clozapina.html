@@ -185,6 +185,7 @@ footer{text-align:center;color:var(--on-bg-soft);font-size:12px;margin-top:24px;
     <div class="card">
       <h2>Foto ou PDF do resultado</h2>
       <p class="sub">PDF do laboratório é o melhor: os números são lidos sozinhos. Foto: com boa luz, papel reto, todos os números visíveis.</p>
+      <div class="info"><b>Tem exames antigos?</b> Pode mandar, um de cada vez, em qualquer ordem. Confira a <b>data da coleta</b> de cada um: o gráfico organiza tudo pela data.</div>
       <div class="drop">
         <label>📷 Tirar foto<small>ou escolher da galeria</small><input type="file" id="fFoto" accept="image/*"></label>
         <label>📄 Anexar PDF<small>do site ou e-mail do laboratório</small><input type="file" id="fPdf" accept="application/pdf"></label>
@@ -296,6 +297,7 @@ footer{text-align:center;color:var(--on-bg-soft);font-size:12px;margin-top:24px;
     <h2 id="envTit">Recebido, obrigado!</h2>
     <div id="envStatus"></div>
     <p class="sub" id="envTxt" style="margin-top:10px"></p>
+    <button class="btn" id="maisAntigo" hidden>Enviar outro exame antigo</button>
     <button class="btn sec" id="voltar">Voltar ao início</button>
   </div>
 
@@ -361,6 +363,7 @@ function aba(t) {
 }
 $("tabs").onclick = (e) => { const b = e.target.closest("button"); if (b) aba(b.dataset.t); };
 $("voltar").onclick = () => aba("inicio");
+$("maisAntigo").onclick = () => { aba("exame"); $("dColeta").value = $("dColeta2").value = ""; };
 
 /* ---------- botões de escolha ---------- */
 const escolha = {};
@@ -383,6 +386,10 @@ function grupo(id, multi, aoMudar) {
 
 /* ---------- INÍCIO ---------- */
 function ultimoHemo() { const r = H.hemo.slice().sort((a, b) => a.d < b.d ? -1 : 1); return r[r.length - 1] || null; }
+// hemograma imediatamente anterior a uma data (para exames antigos enviados fora de ordem)
+function hemoAntes(d) { const r = H.hemo.filter((x) => x.d < d).sort((a, b) => a.d < b.d ? -1 : 1); return r[r.length - 1] || null; }
+// exame antigo: coleta há mais de 14 dias e já existe exame mais novo, ou mais de 30 dias. Vai para o histórico, sem alarme.
+const ANTIGO = (d) => CLOZ.difDias(d, hoje) > 30 || (CLOZ.difDias(d, hoje) > 14 && H.hemo.some((x) => x.d > d));
 function renderInicio() {
   const ini = inicio();
   $("inicioBox").hidden = !!inicioLink;
@@ -541,10 +548,11 @@ const celulas = (id) => {
 function valoresHemo() { return { leuco: celulas("vLeuco"), neutro: celulas("vNeutro"), eosino: celulas("vEosino"), plaq: celulas("vPlaq") }; }
 function previa() {
   const v = valoresHemo(); if (v.neutro == null && v.leuco == null) { $("previa").innerHTML = ""; return; }
-  const c = CLOZ.classificar(v, ultimoHemo());
+  const d = $("dColeta").value || hoje, c = CLOZ.classificar(v, hemoAntes(d));
+  if (ANTIGO(d)) { $("previa").innerHTML = `<div class="info">Exame antigo (coleta em ${CLOZ.brData(d)}): vai para o histórico e para o gráfico, na data certa. Resultado na época: <b>${c.rotulo}</b>.</div>`; return; }
   $("previa").innerHTML = `<div class="status st-${c.nivel}"><div><b>${c.rotulo}</b>${c.motivos.length ? "<br>" + c.motivos.map(esc).join("<br>") : ""}</div></div>`;
 }
-["vLeuco", "vNeutro", "vEosino", "vPlaq"].forEach((k) => $(k).addEventListener("input", previa));
+["vLeuco", "vNeutro", "vEosino", "vPlaq", "dColeta"].forEach((k) => $(k).addEventListener("input", previa));
 
 async function enviar(payload, resumoForm) {
   if (DEMO) { await new Promise((ok) => setTimeout(ok, 400)); return { arquivoGuardado: true }; }
@@ -571,9 +579,9 @@ $("enviaExame").onclick = async () => {
     if (v.neutro == null || isNaN(v.neutro) || v.neutro < 0 || v.neutro > v.leuco) { $("vNeutro").classList.add("err-in"); $("vNeutro").focus(); return alert("Confira os neutrófilos, em /mm³. Eles não podem ser maiores que os leucócitos."); }
     if (!arquivo && !confirm("Você não anexou a foto ou o PDF. O médico precisa ver o laudo. Enviar só os números mesmo assim?")) return;
     ["eosino", "plaq"].forEach((k) => { if (v[k] != null && isNaN(v[k])) v[k] = null; });
-    cls = CLOZ.classificar(v, ultimoHemo());
-    payload = { tipo: "hemograma", data: d, valores: v, leitura, nivel: cls.nivel, arquivo };
-    resumo = ["v1", "e=clozapina", "t=hemograma", "d=" + d, "leuco=" + v.leuco, "neutro=" + v.neutro, v.eosino != null ? "eosino=" + v.eosino : "", v.plaq ? "plaq=" + v.plaq : "", "nivel=" + cls.nivel, "i=" + (inicio() || ""), "arq=" + (arquivo ? "celular" : "nao")].filter(Boolean).join(";");
+    cls = CLOZ.classificar(v, hemoAntes(d)); cls.antigo = ANTIGO(d);
+    payload = { tipo: "hemograma", data: d, valores: v, leitura, nivel: cls.nivel, antigo: cls.antigo, arquivo };
+    resumo = ["v1", "e=clozapina", "t=hemograma", "d=" + d, "leuco=" + v.leuco, "neutro=" + v.neutro, v.eosino != null ? "eosino=" + v.eosino : "", v.plaq ? "plaq=" + v.plaq : "", "nivel=" + cls.nivel, cls.antigo ? "antigo=1" : "", "i=" + (inicio() || ""), "arq=" + (arquivo ? "celular" : "nao")].filter(Boolean).join(";");
   } else {
     d = $("dColeta2").value;
     if (!d || d > hoje) return alert("Confira a data da coleta.");
@@ -587,13 +595,13 @@ $("enviaExame").onclick = async () => {
     if (t === "hemo") { H.hemo = H.hemo.filter((x) => x.d !== d).concat({ d, ...payload.valores, nivel: cls.nivel }); }
     else { H.exames[t] = [...new Set([...(H.exames[t] || []), d])]; }
     gravar();
-    concluido(t === "hemo" ? cls : null, r.arquivoGuardado || !arquivo);
+    concluido(t === "hemo" ? cls : null, r.arquivoGuardado || !arquivo, t !== "hemo" && CLOZ.difDias(d, hoje) > 30);
     arquivo = null; $("prev").innerHTML = ""; ["vLeuco", "vNeutro", "vEosino", "vPlaq", "vTexto", "fFoto", "fPdf"].forEach((k) => $(k).value = ""); $("previa").innerHTML = "";
   } catch (e) { alert("Não foi possível enviar. Confira a internet e tente de novo."); }
   btn.disabled = false; btn.textContent = "Enviar para o Dr. Luis Felipe";
 };
 
-function concluido(cls, arquivoOk) {
+function concluido(cls, arquivoOk, exameAntigo) {
   ["inicio", "exame", "diario", "guia"].forEach((x) => $("t-" + x).hidden = true);
   document.querySelectorAll("#tabs button").forEach((b) => b.setAttribute("aria-selected", "false"));
   $("enviado").hidden = false; scrollTo(0, 0);
@@ -605,9 +613,15 @@ function concluido(cls, arquivoOk) {
   if (cls && cls.nivel === "atencao") txt = "Os números estão na faixa segura, mas caíram bastante desde o último exame. Continue a clozapina e repita o hemograma nesta semana. O consultório pode entrar em contato.";
   if (cls && cls.nivel === "vigilancia") txt = "Valores um pouco baixos. Continue a clozapina, mas o hemograma passa a ser 2 vezes por semana até normalizar. O Dr. Luis Felipe foi avisado e o consultório vai entrar em contato. Febre ou dor de garganta: procure atendimento no mesmo dia.";
   txt += cls ? ` Próximo hemograma: até <b>${CLOZ.brData(p.data)}</b>.` : "";
+  const antigo = (cls && cls.antigo) || exameAntigo;
+  if (antigo) {
+    $("envStatus").innerHTML = "";
+    txt = `Exame antigo guardado no histórico, na data da coleta${cls ? ` (resultado na época: <b>${cls.rotulo}</b>)` : ""}. O gráfico já está em ordem. Próximo hemograma: até <b>${CLOZ.brData(p.data)}</b>.`;
+  }
+  $("maisAntigo").hidden = !antigo;
   if (!arquivoOk) txt += `<br><br><b>Mande também a foto ou o PDF do exame pelo WhatsApp do consultório</b>, para ir ao seu prontuário.`;
   $("envTxt").innerHTML = txt;
-  if (cls && cls.nivel === "suspender") critico("Não tome a próxima dose de clozapina", `<p>${cls.motivos.map(esc).join("<br>")}</p><p><b>Não tome a próxima dose até falar com o Dr. Luis Felipe.</b> Mande mensagem ou ligue agora para o consultório. O médico já foi avisado.</p><p>Se tiver <b>febre, dor de garganta, feridas na boca</b> ou se sentir mal, vá ao <b>pronto-socorro</b> e diga que usa clozapina e que o exame veio baixo. Leve este exame.</p><p>Às vezes o valor baixo é só do momento e volta ao normal. Mas só o médico pode decidir quando voltar a tomar.</p>`);
+  if (cls && cls.nivel === "suspender" && !cls.antigo) critico("Não tome a próxima dose de clozapina", `<p>${cls.motivos.map(esc).join("<br>")}</p><p><b>Não tome a próxima dose até falar com o Dr. Luis Felipe.</b> Mande mensagem ou ligue agora para o consultório. O médico já foi avisado.</p><p>Se tiver <b>febre, dor de garganta, feridas na boca</b> ou se sentir mal, vá ao <b>pronto-socorro</b> e diga que usa clozapina e que o exame veio baixo. Leve este exame.</p><p>Às vezes o valor baixo é só do momento e volta ao normal. Mas só o médico pode decidir quando voltar a tomar.</p>`);
 }
 
 function critico(tit, html) {
