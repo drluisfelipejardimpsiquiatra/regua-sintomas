@@ -246,6 +246,34 @@ function dia(k, c, data) {
  * Sombrio: o aluguel do mês é descontado aos poucos, X% do que entra das consultas no dia (Preços),
  * até completar o valor do aluguel (Custos fixos). Lançado como saída "Aluguel pago com o caixa".
  */
+/**
+ * Sombrio: muda o valor do aluguel a partir do mês da data do caixa. Os meses anteriores ficam com o valor antigo
+ * (a linha antiga ganha "Fim" = mês anterior e entra uma linha nova com "Início" = este mês).
+ */
+function salvarAluguel(k, c, data, valor) {
+  const cod = clinicaDe_(k, c), C = CLINICAS[cod]; dataOk_(data); janelaOk_(k, data);
+  if (!C.descontoAluguel) throw new Error("Esta clínica não tem desconto de aluguel no caixa.");
+  const v = num_(valor); if (!(v > 0)) throw new Error("Informe o valor do aluguel.");
+  const mes = data.slice(0, 7), quem = papel_(k) === "MEDICO" ? "Dr. Luis Felipe" : "caixa de " + C.nome;
+  return comTrava_(() => {
+    const sh = aba_("Custos fixos"), cab = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
+    const col = n => cab.indexOf(n) + 1;
+    const fx = linhas_("Custos fixos").find(f => f["Clínica"] === C.nome && /aluguel/i.test(f["Descrição"]) && fixoNoMes_(f, mes));
+    const obs = "Alterado por " + quem + " em " + agora_();
+    if (fx && mesCelula_(fx["Início"]) === mes) {                 // já começou este mês: só troca o valor
+      sh.getRange(fx._linha, col("Valor mensal")).setValue(v); sh.getRange(fx._linha, col("Observação")).setValue(obs);
+    } else {
+      if (fx) sh.getRange(fx._linha, col("Fim")).setValue("'" + mesAnteriorStr_(mes));
+      sh.appendRow([C.nome, fx ? fx["Descrição"] : "Aluguel · " + C.local, v, obs, "'" + mes, ""]);
+    }
+    return v;
+  });
+}
+function mesAnteriorStr_(mes) {
+  const y = +mes.slice(0, 4), m = +mes.slice(5, 7) - 1;
+  return m ? y + "-" + ("0" + m).slice(-2) : (y - 1) + "-12";
+}
+
 function descontoAluguel_(nome, data) {
   const mes = data.slice(0, 7), pct = num_(precos_()[PRECO_DESC_ALUGUEL]) || 0;
   const fx = linhas_("Custos fixos").find(f => f["Clínica"] === nome && /aluguel/i.test(f["Descrição"]) && fixoNoMes_(f, mes));
@@ -538,7 +566,7 @@ const FORMA_EST = "Estimado pela agenda";
 
 /** Mês "AAAA-MM" de uma célula de Início/Fim (aceita 2026-08, 08/2026 ou uma data). */
 function mesCelula_(x) {
-  const t = String(x || "").trim(); let m;
+  const t = String(x || "").trim().replace(/^'/, ""); let m;
   if ((m = t.match(/^(\d{4})-(\d{2})/))) return m[1] + "-" + m[2];
   if ((m = t.match(/^(?:\d{1,2}\/)?(\d{1,2})\/(\d{4})/))) return m[2] + "-" + ("0" + m[1]).slice(-2);
   return "";

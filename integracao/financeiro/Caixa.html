@@ -43,7 +43,7 @@
 <script>
 const K = <?!= JSON.stringify(k) ?>, CLIN = <?!= JSON.stringify(clin) ?>, MEDICO = <?!= JSON.stringify(medico) ?>, URL_APP = <?!= JSON.stringify(url) ?>, EMBED = <?!= JSON.stringify(embed) ?>;
 const PROCS = ["Consulta", "Consulta 1ª vez", "Consulta online", "Infusão de escetamina", "Outro"];
-let D = null, ED = null, TX = null, ocupado = false;
+let D = null, ED = null, TX = null, ALUG_ED = false, ocupado = false;
 // taxa de sala (hospital) de cada infusão ou ECT, lançada no próprio paciente
 const CAT_TAXA = "Taxa de sala · infusão";
 const ehTaxa = (proc) => /infus|cetamin/i.test(proc || "");
@@ -220,8 +220,11 @@ function cardAluguel() {
   const A = D.aluguel;
   let h = '<div class="card"><h2>Desconto do aluguel</h2><div class="resumo">' +
     "<div>Consultas do dia<b>" + R$(A.consultas) + "</b></div><div>" + A.pct + "% das consultas<b>" + R$(A.consultas * A.pct / 100) + "</b></div>" +
-    "<div>Aluguel do mês<b>" + R$(A.valorMes) + "</b></div><div>Já descontado no mês<b>" + R$(A.jaAntes + A.hoje) + "</b></div>" +
+    "<div>Aluguel do mês<b>" + R$(A.valorMes) + ' <button type="button" class="lnk" id="aEdit" style="font-size:12px;color:var(--brand)">alterar</button></b></div>' +
+    "<div>Já descontado no mês<b>" + R$(A.jaAntes + A.hoje) + "</b></div>" +
     "<div><strong>Falta descontar</strong><b>" + R$(Math.max(A.falta - A.hoje, 0)) + "</b></div></div>";
+  if (ALUG_ED) h += '<div class="taxa ed"><label class="l">Novo valor do aluguel (vale a partir de ' + esc(mesBR(D.data.slice(0, 7))) + ')</label><input class="f" id="aNovo" inputmode="decimal" value="' + fmtIn(A.valorMes) + '">' +
+    '<div class="acoes"><button class="btn" id="aSalvaAlug">Salvar aluguel</button><button class="btn2" id="aCancAlug">Cancelar</button></div></div>';
   if (A.hoje) h += '<p class="muted"><span class="chip c-ok">Desconto de hoje lançado: ' + R$(A.hoje) + "</span> Aparece em “Saídas do dia”; para corrigir, exclua lá e lance de novo.</p>";
   else if (!A.valorMes) h += '<p class="muted">O valor do aluguel ainda não foi preenchido pelo Dr. Luis Felipe.</p>';
   else if (A.falta <= 0) h += '<p class="muted"><span class="chip c-ok">Aluguel do mês completo</span> Não há mais nada a descontar este mês.</p>';
@@ -306,6 +309,11 @@ document.addEventListener("click", (ev) => {
     case "eCanc": ED = null; render(); break;
     case "eExc": if (confirm("Excluir este lançamento?")) enviar("excluirLancamento", ED.id); break;
     case "sAdd": enviar("salvarSaida", { data: D.data, categoria: $("sCat").value, valor: num($("sVal").value), descricao: $("sDesc").value, pagoCom: $("sPago").value }); break;
+    case "aEdit": ALUG_ED = true; render(); break;
+    case "aCancAlug": ALUG_ED = false; render(); break;
+    case "aSalvaAlug": { const v = num($("aNovo").value); if (!(v > 0)) { alert("Digite o valor do aluguel."); break; }
+      if (!confirm("Mudar o aluguel para " + R$(v) + " a partir de " + mesBR(D.data.slice(0, 7)) + "?")) break;
+      ALUG_ED = false; enviar("salvarAluguel", D.data, v); break; }
     case "aLanc": enviar("salvarSaida", { data: D.data, categoria: "Aluguel pago com o caixa", valor: num($("aVal").value),
       descricao: "Desconto do aluguel · " + D.aluguel.pct + "% das consultas", pagoCom: "Descontado do repasse" }); break;
     case "fFotoBtn": $("fFoto").click(); break;
