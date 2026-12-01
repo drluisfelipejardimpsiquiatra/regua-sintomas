@@ -140,13 +140,15 @@ for (const codigo of Object.keys(porCodigo)) {
       const rotulo = r.tipo === "hemograma" ? "hemograma" : ((CLOZ.exame(r.dados.exame) || {}).nome || "exame").split(" ")[0].toLowerCase();
       enviar(pac.id, `Clozapina – ${rotulo} – ${brArq(r.data)}${ext}`, path.join(DIR_ARQ, r.arquivo + ext), ext === ".pdf" ? "application/pdf" : "image/jpeg");
     }
+    const completos = prontos.filter((r) => !saida.status[r.linha]);
+    if (!completos.length) continue; // nenhum envio novo completo: não repete o relatório
     const rel = relatorio(pac, meus);
     const h = path.join(tmp, codigo + ".html"), pdf = path.join(tmp, codigo + ".pdf");
     fs.writeFileSync(h, rel.html);
     cp.execFileSync(process.execPath, [path.join(__dirname, "pdf.js"), h, pdf]);
     enviar(pac.id, `Clozapina – monitorização – ${brArq(HOJE)}.pdf`, pdf, "application/pdf");
-    prontos.forEach((r) => { if (!saida.status[r.linha]) saida.status[r.linha] = `✅ anexado ${CLOZ.brData(HOJE)}${SIMULAR ? " (simulado)" : ""}`; });
-    prontos.filter((r) => ["suspender", "vigilancia", "atencao", "ps", "hoje"].includes(r.classe) && !r.dados.antigo)
+    completos.forEach((r) => { saida.status[r.linha] = `✅ anexado ${CLOZ.brData(HOJE)}${SIMULAR ? " (simulado)" : ""}`; });
+    completos.filter((r) => ["suspender", "vigilancia", "atencao", "ps", "hoje"].includes(r.classe) && !r.dados.antigo)
       .forEach((r) => saida.alertas.push({ paciente: pac.nome, data: r.data, tipo: r.tipo, classe: r.classe, dados: r.dados }));
   } catch (e) {
     prontos.forEach((r) => saida.status[r.linha] = "⚠ " + String(e.message).slice(0, 120));
