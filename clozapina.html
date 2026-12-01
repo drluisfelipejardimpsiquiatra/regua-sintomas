@@ -103,8 +103,11 @@ footer{text-align:center;color:var(--on-bg-soft);font-size:12px;margin-top:24px;
 
   <div id="semCodigo" class="card" hidden>
     <h2>Link incompleto</h2>
-    <p class="sub">Este link não tem o seu código pessoal. Use o link que o consultório enviou pelo WhatsApp.</p>
+    <p class="sub">Este link não tem o seu código pessoal. Para enviar exames, use o link que o consultório mandou pelo WhatsApp.</p>
+    <button class="btn" id="abrirGuia">Ler o guia da clozapina</button>
+    <a class="btn sec" style="display:block;text-align:center;text-decoration:none;color:var(--ink)" href="?demo=1">Ver uma demonstração do app</a>
   </div>
+  <div class="alert" id="demoAviso" hidden style="margin-top:12px"><b>Demonstração</b> com dados fictícios. Nada é enviado nem guardado. Pode testar à vontade, inclusive anexar um PDF de hemograma para ver a leitura automática.</div>
 
   <nav class="tabs" role="tablist" id="tabs">
     <button role="tab" data-t="inicio" aria-selected="true">Início</button>
@@ -321,21 +324,32 @@ const PDFJS = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
 
 const $ = (id) => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
-const cod = (Q.get("c") || "").trim().toUpperCase();
-const nome = (Q.get("n") || "").trim().slice(0, 30);
+const DEMO = Q.get("demo") === "1";
+const cod = DEMO ? "DEMO0000" : (Q.get("c") || "").trim().toUpperCase();
+const nome = DEMO ? "Demonstração" : (Q.get("n") || "").trim().slice(0, 30);
 const KEY = "cloz:" + cod;
 const hoje = CLOZ.iso(new Date());
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const brCurta = (s) => s ? s.slice(8, 10) + "/" + s.slice(5, 7) : "—";
 
+// dados fictícios da demonstração: 9 semanas de tratamento, uma vigilância na semana 6
+function demo() {
+  const d = (n) => CLOZ.somaDias(hoje, -n);
+  const v = [[63, 7400, 4600], [56, 7100, 4300], [49, 6900, 4100], [42, 6400, 3700], [35, 5900, 3300], [28, 5100, 2600], [24, 4300, 1850], [21, 4600, 2300], [14, 5600, 3100], [7, 6000, 3400]];
+  return { hemo: v.map(([n, l, ne]) => ({ d: d(n), leuco: l, neutro: ne, nivel: CLOZ.classificar({ leuco: l, neutro: ne }).nivel })),
+    exames: { tropo: [d(63), d(56), d(49), d(42), d(35)], glic: [d(63)], lip: [d(63)], fig: [d(63)], ecg: [d(63), d(35)] },
+    regs: [[63, 78.0], [49, 79.1], [35, 80.4], [21, 81.2], [7, 81.9]].map(([n, kg]) => ({ d: d(n), kg })) };
+}
 function ler() { try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { return {}; } }
-function gravar() { try { localStorage.setItem(KEY, JSON.stringify(H)); } catch (e) {} }
-let H = ler(); H.hemo = H.hemo || []; H.exames = H.exames || {}; H.regs = H.regs || [];
-const inicioLink = /^\d{4}-\d{2}-\d{2}$/.test(Q.get("i") || "") ? Q.get("i") : null;
+function gravar() { if (DEMO) return; try { localStorage.setItem(KEY, JSON.stringify(H)); } catch (e) {} }
+let H = DEMO ? demo() : ler(); H.hemo = H.hemo || []; H.exames = H.exames || {}; H.regs = H.regs || [];
+const inicioLink = DEMO ? CLOZ.somaDias(hoje, -63) : /^\d{4}-\d{2}-\d{2}$/.test(Q.get("i") || "") ? Q.get("i") : null;
 const inicio = () => inicioLink || H.inicio || null;
 
 if (nome) $("titulo").textContent = "Minha clozapina · " + nome;
-if (!/^[A-Z0-9]{6,16}$/.test(cod)) { $("semCodigo").hidden = false; $("tabs").hidden = true; $("t-inicio").hidden = true; }
+if (DEMO) $("demoAviso").hidden = false;
+else if (!/^[A-Z0-9]{6,16}$/.test(cod)) { $("semCodigo").hidden = false; $("tabs").hidden = true; $("t-inicio").hidden = true; }
+$("abrirGuia").onclick = () => { $("semCodigo").hidden = true; $("guia").innerHTML = GUIA; $("t-guia").hidden = false; };
 
 /* ---------- abas ---------- */
 function aba(t) {
@@ -385,7 +399,7 @@ function renderInicio() {
   desenhaHemo();
   const ag = CLOZ.agendaExames(ini, H.exames, hoje);
   $("agenda").innerHTML = !ini ? `<li>Informe acima quando começou a clozapina para ver o calendário.</li>`
-    : ag.length ? ag.slice(0, 6).map((a) => `<li><span>${esc(a.nome)}</span><span class="${a.atrasoDias ? "atr" : ""}">${a.atrasoDias ? "pendente" : brCurta(a.data)}</span></li>`).join("")
+    : ag.length ? ag.slice(0, 6).map((a) => `<li><span>${esc(a.nome)}</span><span class="${a.atrasoDias ? "atr" : ""}">${a.atrasoDias ? "pendente" : brCurta(a.data) + (a.data.slice(0, 4) !== hoje.slice(0, 4) ? "/" + a.data.slice(2, 4) : "")}</span></li>`).join("")
     : `<li>Nenhum exame pendente agora.</li>`;
 }
 $("inicioData").onchange = () => { const v = $("inicioData").value; if (v && v <= hoje) { H.inicio = v; gravar(); renderInicio(); } };
@@ -425,6 +439,7 @@ function desenhaHemo() {
 
 /* ---------- lembretes na agenda do celular (.ics) ---------- */
 $("ics").onclick = () => {
+  if (DEMO) return alert("Na demonstração os lembretes não são baixados. No link do paciente, este botão coloca as datas do hemograma na agenda do celular.");
   const ini = inicio(), base = ultimoHemo() ? ultimoHemo().d : hoje;
   const ymd = (s) => s.replace(/-/g, ""), d0 = (s) => s < hoje ? hoje : s;
   const url = location.href.split("#")[0];
@@ -532,6 +547,7 @@ function previa() {
 ["vLeuco", "vNeutro", "vEosino", "vPlaq"].forEach((k) => $(k).addEventListener("input", previa));
 
 async function enviar(payload, resumoForm) {
+  if (DEMO) { await new Promise((ok) => setTimeout(ok, 400)); return { arquivoGuardado: true }; }
   payload.v = 1; payload.c = cod; payload.n = nome; payload.i = inicio(); payload.ts = Date.now();
   if (CLOZ_URL) {
     const r = await fetch(CLOZ_URL, { method: "POST", body: JSON.stringify(payload) });
