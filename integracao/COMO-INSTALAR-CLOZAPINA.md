@@ -1,0 +1,44 @@
+# Minha clozapina · como instalar o recebimento
+
+Faça isto uma vez, no computador. Leva uns 10 minutos.
+Até instalar, o app já funciona: os números vão pelo formulário do consultório, o gráfico fica no celular do paciente,
+e o app pede que a foto ou o PDF seja mandado pelo WhatsApp. **Sem a instalação não há e-mail de alarme na hora.**
+
+## Passo a passo
+1. Abra https://script.google.com e clique em **Novo projeto**. Nome: **Minha clozapina · recebimento**.
+2. Apague o que estiver no editor, cole todo o conteúdo de `integracao/clozapina.gs` e clique em **Salvar**.
+3. Clique em **+** (Arquivos) → **Script**, dê o nome **regras** e cole todo o conteúdo de `clozapina-regras.js` (da raiz do repositório). Salve.
+4. Engrenagem **Configurações do projeto** → **Fuso horário**: *(GMT-03:00) Horário de Brasília*.
+5. Escolha a função **instalar** e clique em **Executar**. Autorize com a sua conta (Avançado → Acessar → Permitir).
+   O registro deve mostrar: **"Instalado. Pasta: Clozapina · exames · Planilha: … · Lembrete diário às 7h"**.
+6. **Implantar → Nova implantação** → tipo **App da Web**:
+   - *Executar como*: **Eu**;
+   - *Quem pode acessar*: **Qualquer pessoa**.
+   Clique em **Implantar** e copie o **URL do app da Web** (termina em `/exec`).
+7. Mande esse endereço para o Claude. Ele coloca o endereço em `CLOZ_URL`, no `clozapina.html`, e publica.
+
+## Cadastrar um paciente
+No chat: *"manda o app da clozapina para o CPF …, começou em 01/09/2026"*. O Claude roda
+`node integracao/nuvem/link.js <CPF> clozapina 2026-09-01`, que:
+- busca o paciente no V Saúde e cria o código pessoal;
+- devolve o link `…/clozapina.html?c=CÓDIGO&n=Nome&i=2026-09-01` (rascunho da mensagem para o senhor enviar);
+- devolve a linha para a aba **Pacientes** da planilha *Clozapina · registros* (código | ID V Saúde | nome | início | ativo).
+
+Para parar os lembretes de um paciente (suspendeu a clozapina, mudou de médico): escreva **não** na coluna *Ativo*.
+
+## O que acontece a cada envio
+| Envio | Na hora (Apps Script) | Na rotina (Claude, dias úteis) |
+|---|---|---|
+| Hemograma | Reclassifica pela bula; e-mail 🔴 se suspender, 🟠 se vigilância ou queda ≥ 1.500 | Confere os números com o laudo; anexa laudo + relatório com gráfico no V Saúde |
+| Outro exame | Guarda o laudo | Anexa o laudo e atualiza o calendário |
+| Peso e sintomas | E-mail 🔴 se febre, dor no peito, barriga, convulsão; 🟠 se 3 dias sem evacuar, mudou o fumo, FC ≥ 120 etc. | Entra no relatório (peso, evacuações, adesão, fumo) |
+
+**Todo dia às 7h** (inclusive fim de semana) chega o e-mail *"Clozapina · lembretes"*: hemogramas atrasados, os que vencem em 3 dias
+e outros exames do protocolo pendentes. Sem nada pendente, não chega e-mail.
+
+## Segurança e LGPD
+- Laudos e planilha ficam **no seu Google Drive**, na pasta privada *Clozapina · exames*.
+- O nome dos arquivos leva só o código pessoal (`CZ_ABCD2345_2026-11-28_hemograma_073012.pdf`), nunca nome ou CPF.
+- O endereço `/exec` aceita só JPEG ou PDF, com código e data válidos. Ele não devolve nada do Drive.
+- O nome do paciente aparece apenas no e-mail para o senhor (tirado da aba Pacientes).
+- Para trocar o endereço (por exemplo, se vazar): nova implantação, arquivar a antiga e avisar o Claude.

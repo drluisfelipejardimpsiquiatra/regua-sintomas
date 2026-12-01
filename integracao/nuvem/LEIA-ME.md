@@ -32,3 +32,17 @@ Página `consultorio/toc.html`: Y-BOCS autoaplicável (Y-BOCS-SR) a cada 14 dias
 Chega à mesma planilha com o cabeçalho `[Y-BOCS]`. Cada avaliação vira o PDF "Y-BOCS (TOC) – data.pdf" no V Saúde, com a
 evolução desde a primeira (total, obsessões e compulsões, itens, resposta ≥ 35% e remissão ≤ 12) e a lista de sintomas mais recente.
 "Vontade de morrer ou de tirar a própria vida: SIM" gera o e-mail de sinal de risco, como o item 9 do PHQ-9.
+
+## Minha clozapina (hemogramas, exames, peso e sintomas)
+App do paciente: `clozapina.html` (link pessoal com `?c=CÓDIGO&n=Nome&i=início`). Regras clínicas em `clozapina-regras.js`
+(bula brasileira; hemograma semanal por 26 semanas, quinzenal até a 39ª e mensal depois). Recebimento e alarme imediato:
+`integracao/clozapina.gs` (instalação em `../COMO-INSTALAR-CLOZAPINA.md`). Na rotina, a cada rodada:
+1. ler as abas **Registros** e **Pacientes** da planilha *Clozapina · registros* (conector do Google Sheets) para `cloz.json`;
+2. para cada linha nova com arquivo, baixar o laudo do Drive (coluna *Arquivo*) para `/tmp/cloz-arq/<id>.pdf|.jpg`;
+3. **conferir a leitura**: abrir cada laudo de hemograma e comparar leucócitos e neutrófilos com a coluna *Dados*.
+   Igual → escrever "ok" na coluna *Conferência*. Diferente → escrever "⚠ laudo: leuco X, neutro Y" e avisar o médico por e-mail
+   (a linha só vai para o V Saúde depois que ele decidir);
+4. `node clozapina.js cloz.json saida.json --arquivos /tmp/cloz-arq` → anexa laudos e "Clozapina – monitorização – data.pdf"
+   (gráfico, tabelas, peso, sintomas e **calendário dos próximos exames**) nos Arquivos do paciente;
+5. escrever `saida.status` na coluna *Status V Saúde*; incluir `alertas` e `atrasados` no relatório do médico.
+Teste sem anexar nada: `node clozapina.js cloz.json saida.json --simular`.
