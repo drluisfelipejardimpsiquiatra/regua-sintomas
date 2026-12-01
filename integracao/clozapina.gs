@@ -66,7 +66,7 @@ function doPost(e) {
       // exame antigo (mais de 30 dias, ou mais de 14 com outro mais novo já enviado): histórico, sem alarme
       const hojeIso = Utilities.formatDate(new Date(), "America/Sao_Paulo", "yyyy-MM-dd"), idade = CLOZ.difDias(d, hojeIso);
       const antigo = idade > 30 || (idade > 14 && temMaisNovo_(sh, c, d));
-      dados = { leuco: h.leuco, neutro: h.neutro, eosino: h.eosino, plaq: h.plaq, leitura: j.leitura === "pdf" ? "pdf" : "manual", inicio: inicio, antigo: antigo };
+      dados = { leuco: h.leuco, neutro: h.neutro, eosino: h.eosino, plaq: h.plaq, leitura: ["pdf", "foto"].indexOf(j.leitura) >= 0 ? j.leitura : "manual", inicio: inicio, antigo: antigo };
       classe = cls.nivel;
       if (cls.nivel !== "normal" && !antigo) alarme = { nivel: cls.nivel, titulo: cls.rotulo.toUpperCase(), linhas: cls.motivos };
     } else if (j.tipo === "exame") {
@@ -105,7 +105,7 @@ function avisar_(c, pac, j, d, dados, alarme, arqId) {
     "Envio: " + (j.tipo === "hemograma" ? "hemograma" : "registro de sintomas") + " · data " + CLOZ.brData(d),
     "",
     alarme.linhas.join("\n"),
-    j.tipo === "hemograma" ? "\nLeucócitos " + CLOZ.mil(dados.leuco) + " · Neutrófilos " + CLOZ.mil(dados.neutro) + (dados.eosino != null ? " · Eosinófilos " + CLOZ.mil(dados.eosino) : "") + (dados.plaq != null ? " · Plaquetas " + CLOZ.mil(dados.plaq) : "") + "\nNúmeros " + (dados.leitura === "pdf" ? "lidos do PDF e confirmados pelo paciente" : "digitados pelo paciente") + ": conferir no laudo." : "",
+    j.tipo === "hemograma" ? "\nLeucócitos " + CLOZ.mil(dados.leuco) + " · Neutrófilos " + CLOZ.mil(dados.neutro) + (dados.eosino != null ? " · Eosinófilos " + CLOZ.mil(dados.eosino) : "") + (dados.plaq != null ? " · Plaquetas " + CLOZ.mil(dados.plaq) : "") + "\nNúmeros " + ({ pdf: "lidos do PDF e confirmados pelo paciente", foto: "lidos da foto e confirmados pelo paciente" }[dados.leitura] || "digitados pelo paciente") + ": conferir no laudo." : "",
     arqId ? "Laudo: https://drive.google.com/file/d/" + arqId + "/view" : "Sem laudo anexado.",
     "",
     alarme.nivel === "suspender" ? "O app orientou o paciente a NÃO tomar a próxima dose e a falar com o consultório agora." : "",
