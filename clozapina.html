@@ -1,0 +1,752 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Minha clozapina</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Marcellus&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="marca/marca.css?v=2">
+<link rel="icon" href="marca/simbolo.svg" type="image/svg+xml">
+<meta name="theme-color" content="#656635">
+<style>
+/* Minha clozapina · app do paciente (link pessoal ?c=CÓDIGO&n=Nome&i=AAAA-MM-DD do início).
+   Abas: Início (próximo exame, gráfico) · Enviar exame (foto/PDF + confirmação dos valores) · Peso e sintomas · Guia.
+   Regras clínicas em clozapina-regras.js. Envio para o Apps Script do consultório (integracao/clozapina.gs);
+   o histórico do gráfico fica neste aparelho. */
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-body);-webkit-font-smoothing:antialiased}
+.wrap{max-width:560px;margin:0 auto;padding-block:6px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2,h3{font-family:var(--f-display);font-weight:500;margin:0;text-wrap:balance}
+header h1{font-size:28px;line-height:1.15;color:var(--on-bg)}
+header p{margin:6px 0 0;color:var(--on-bg-soft);line-height:1.45;font-size:15px}
+nav.tabs{position:sticky;top:0;z-index:5;background:var(--bg);display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:10px 0}
+nav.tabs button{font:700 13.5px var(--f-body);min-height:44px;border-radius:999px;border:0;background:rgba(242,241,240,.16);color:var(--on-bg);cursor:pointer;padding:6px 4px}
+nav.tabs button[aria-selected="true"]{background:var(--accent);color:var(--on-accent)}
+.card{background:var(--card);border-radius:18px;padding:16px;margin:12px 0;box-shadow:var(--shadow-card)}
+.card h2{font-size:20px;margin-bottom:6px;color:var(--ink)}
+.card h3{font-size:17px;margin:14px 0 4px}
+.sub{font-size:14px;color:var(--soft);line-height:1.5;margin:0}
+.info{background:var(--brand-soft);border-radius:12px;padding:12px 14px;font-size:14.5px;line-height:1.5;margin-top:10px}
+.alert{background:var(--alert-bg);border:1px solid var(--alert-line);color:var(--alert-ink);border-radius:12px;padding:12px 14px;font-size:15px;line-height:1.5;margin-top:10px}
+.alert b{font-weight:800}
+label.f{display:block;font-size:14px;font-weight:700;color:var(--soft);margin:12px 0 5px}
+input[type=text],input[type=number],input[type=date],select,textarea{width:100%;font:16px var(--f-body);padding:11px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--field);color:var(--ink)}
+input.big{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
+textarea{min-height:74px;resize:vertical}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.opts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.opts button{font:600 14.5px var(--f-body);min-height:44px;border-radius:999px;border:1.5px solid var(--line);background:var(--field);color:var(--ink);padding:8px 14px;cursor:pointer;text-align:left}
+.opts button.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:800}
+.opts button.urg{border-color:var(--alert-line)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.btn{width:100%;border:0;border-radius:999px;padding:16px;font:800 17px var(--f-body);background:var(--accent);color:var(--on-accent);box-shadow:var(--shadow-card);cursor:pointer;margin-top:12px}
+.btn.sec{background:var(--field);border:1.5px solid var(--line);box-shadow:none;font-size:15px;padding:13px}
+.btn:disabled{opacity:.55}
+.drop{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.drop label{display:grid;place-items:center;gap:4px;min-height:96px;border:2px dashed var(--line);border-radius:14px;background:var(--field);font-weight:800;font-size:15px;cursor:pointer;text-align:center;padding:10px}
+.drop label small{font-weight:500;color:var(--soft);font-size:12.5px}
+.drop input{position:absolute;opacity:0;width:1px;height:1px}
+.prev{margin-top:10px;font-size:14px;color:var(--soft)}
+.prev img{max-width:100%;border-radius:10px;display:block;margin-top:6px}
+.status{display:flex;gap:12px;align-items:center;border-radius:14px;padding:12px 14px;margin-top:10px}
+.status b{font-size:18px}
+.st-normal{background:#E3EBE5;color:var(--ok)}
+.st-atencao,.st-vigilancia{background:#FBEFD9;color:#6B4A0E}
+.st-suspender{background:var(--alert-bg);color:var(--alert-ink);border:1px solid var(--alert-line)}
+.pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:800}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.kpi{background:var(--brand-soft);border-radius:12px;padding:10px;text-align:center}
+.kpi b{display:block;font-size:19px;font-weight:800;font-variant-numeric:tabular-nums}
+.kpi span{font-size:12.5px;color:var(--soft)}
+svg{width:100%;height:auto;display:block}
+svg text{fill:var(--soft);font:11px var(--f-body)}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums;margin-top:8px}
+th,td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--soft);font-weight:700;font-size:12px}
+.lista{margin:6px 0 0;padding-left:18px;display:grid;gap:6px;line-height:1.45;font-size:15px}
+.agenda li{list-style:none;margin-left:-18px;display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);padding:6px 0}
+.agenda .atr{color:var(--bad-text);font-weight:800}
+/* guia */
+details.cap{background:var(--card);border-radius:16px;margin:10px 0;box-shadow:var(--shadow-card)}
+details.cap summary{cursor:pointer;padding:16px;font:500 18px/1.3 var(--f-display);list-style:none;display:flex;gap:10px;align-items:baseline}
+details.cap summary::-webkit-details-marker{display:none}
+details.cap summary span{font:800 13px var(--f-body);color:var(--brand);min-width:22px}
+details.cap .txt{padding:0 16px 16px;font-size:15.5px;line-height:1.6}
+details.cap .txt p{margin:8px 0}
+details.cap .txt h4{font:800 15px var(--f-body);margin:14px 0 4px;color:var(--brand)}
+details.cap .txt ul{margin:6px 0;padding-left:20px;display:grid;gap:4px}
+/* tela crítica */
+.modal{position:fixed;inset:0;background:rgba(43,42,34,.72);display:grid;place-items:center;padding:16px;z-index:20}
+.modal .box{background:var(--card);border-radius:18px;max-width:480px;width:100%;padding:20px;max-height:92vh;overflow:auto;border-top:8px solid var(--bad)}
+.modal h2{color:var(--bad-text);font-size:24px}
+.modal p{font-size:16px;line-height:1.55}
+.zap{display:block;text-align:center;text-decoration:none;background:var(--ok);color:var(--ok-ink);border-radius:999px;padding:15px;font:800 17px var(--f-body);margin-top:10px}
+.note{font-size:13px;color:var(--on-bg-soft);line-height:1.45;margin-top:14px;text-align:center}
+footer{text-align:center;color:var(--on-bg-soft);font-size:12px;margin-top:24px;line-height:1.5}
+.err-in{border-color:var(--bad)!important}
+</style>
+</head>
+<body>
+<div class="marca-faixa"><svg class="simbolo" viewBox="0 0 110 155" aria-hidden="true"><path d="M0 0H108V42L97 62 75 77 103 93 110 112V155H3V113L13 93 35 77 8 62 0 42Z"/></svg><p class="nome">Dr. Luis Felipe Jardim</p><div class="cargo">Psiquiatria · Psicoterapia</div></div>
+<div class="wrap">
+  <header>
+    <h1 id="titulo">Minha clozapina</h1>
+    <p>Exames, peso, sintomas e tudo o que você precisa saber sobre o seu tratamento.</p>
+  </header>
+
+  <div id="semCodigo" class="card" hidden>
+    <h2>Link incompleto</h2>
+    <p class="sub">Este link não tem o seu código pessoal. Use o link que o consultório enviou pelo WhatsApp.</p>
+  </div>
+
+  <nav class="tabs" role="tablist" id="tabs">
+    <button role="tab" data-t="inicio" aria-selected="true">Início</button>
+    <button role="tab" data-t="exame">Enviar exame</button>
+    <button role="tab" data-t="diario">Peso e sintomas</button>
+    <button role="tab" data-t="guia">Guia</button>
+  </nav>
+
+  <!-- ================= INÍCIO ================= -->
+  <section id="t-inicio">
+    <div class="card" id="cardProx">
+      <h2>Próximo hemograma</h2>
+      <div class="kpis">
+        <div class="kpi"><span>Fazer até</span><b id="proxData">—</b></div>
+        <div class="kpi"><span>Ritmo atual</span><b id="proxRitmo" style="font-size:14.5px;line-height:1.3">—</b></div>
+      </div>
+      <div id="proxAviso"></div>
+      <div id="inicioBox" hidden>
+        <label class="f" for="inicioData">Quando você começou a tomar clozapina? <small>(usamos para saber o ritmo dos exames)</small></label>
+        <input type="date" id="inicioData">
+      </div>
+    </div>
+
+    <div class="card" id="cardGraf" hidden>
+      <h2>Meus neutrófilos</h2>
+      <p class="sub">Os neutrófilos são as células de defesa que a clozapina pode, raramente, baixar. A faixa clara é a zona segura.</p>
+      <div id="graf" style="margin-top:8px"></div>
+      <table id="tabHemo"></table>
+      <p class="sub" style="margin-top:8px">O gráfico fica guardado neste celular. O Dr. Luis Felipe recebe todos os exames e o gráfico completo no prontuário.</p>
+    </div>
+
+    <div class="card">
+      <h2>Outros exames do tratamento</h2>
+      <p class="sub">Além do hemograma, alguns exames são pedidos em momentos certos. Leve esta lista ao laboratório quando houver pedido médico.</p>
+      <ul class="lista agenda" id="agenda"></ul>
+    </div>
+
+    <div class="card">
+      <h2>Procure ajuda no mesmo dia se tiver</h2>
+      <ul class="lista">
+        <li><b>Febre</b>, dor de garganta ou feridas na boca → hemograma <b>hoje</b>.</li>
+        <li><b>Dor no peito, falta de ar</b> ou coração disparado em repouso (principalmente nos 2 primeiros meses).</li>
+        <li><b>Dor ou inchaço forte na barriga</b>, vômitos, ou <b>3 dias sem evacuar</b>.</li>
+        <li><b>Convulsão</b>, desmaio, confusão ou sonolência extrema.</li>
+      </ul>
+      <p class="sub" style="margin-top:8px">No pronto-socorro, diga sempre: <b>“eu tomo clozapina”</b>.</p>
+    </div>
+  </section>
+
+  <!-- ================= ENVIAR EXAME ================= -->
+  <section id="t-exame" hidden>
+    <div class="card">
+      <h2>Qual exame?</h2>
+      <div class="opts" id="tipoExame">
+        <button type="button" data-v="hemo" class="on">Hemograma</button>
+        <button type="button" data-v="tropo">Troponina / PCR</button>
+        <button type="button" data-v="glic">Glicemia / glicada</button>
+        <button type="button" data-v="lip">Colesterol</button>
+        <button type="button" data-v="fig">Fígado (TGO/TGP)</button>
+        <button type="button" data-v="ecg">Eletrocardiograma</button>
+        <button type="button" data-v="nivel">Nível de clozapina</button>
+        <button type="button" data-v="outro">Outro</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Foto ou PDF do resultado</h2>
+      <p class="sub">PDF do laboratório é o melhor: os números são lidos sozinhos. Foto: com boa luz, papel reto, todos os números visíveis.</p>
+      <div class="drop">
+        <label>📷 Tirar foto<small>ou escolher da galeria</small><input type="file" id="fFoto" accept="image/*"></label>
+        <label>📄 Anexar PDF<small>do site ou e-mail do laboratório</small><input type="file" id="fPdf" accept="application/pdf"></label>
+      </div>
+      <div class="prev" id="prev"></div>
+    </div>
+
+    <div class="card" id="valoresHemo">
+      <h2>Confira os números</h2>
+      <p class="sub" id="leituraMsg">Digite os valores como estão no laudo, em <b>/mm³</b> (ex.: 6.500). Se o laudo mostrar “10³/µL” (ex.: 6,5), pode digitar assim mesmo: o app converte.</p>
+      <label class="f" for="dColeta">Data da coleta</label>
+      <input type="date" id="dColeta">
+      <div class="g2">
+        <div><label class="f" for="vLeuco">Leucócitos</label><input type="text" class="big" id="vLeuco" inputmode="decimal" autocomplete="off" placeholder="6.500"></div>
+        <div><label class="f" for="vNeutro">Neutrófilos</label><input type="text" class="big" id="vNeutro" inputmode="decimal" autocomplete="off" placeholder="3.800"></div>
+      </div>
+      <p class="sub" style="margin-top:6px">Neutrófilos: se o laudo separa <b>bastões</b> e <b>segmentados</b>, some os dois valores absolutos (não as porcentagens).</p>
+      <details style="margin-top:8px"><summary class="sub" style="cursor:pointer;font-weight:700">Eosinófilos e plaquetas (opcional)</summary>
+        <div class="g2">
+          <div><label class="f" for="vEosino">Eosinófilos</label><input type="text" id="vEosino" inputmode="decimal" autocomplete="off"></div>
+          <div><label class="f" for="vPlaq">Plaquetas</label><input type="text" id="vPlaq" inputmode="decimal" autocomplete="off" placeholder="250.000"></div>
+        </div>
+      </details>
+      <div id="previa"></div>
+    </div>
+
+    <div class="card" id="valoresOutro" hidden>
+      <h2>Sobre o exame</h2>
+      <label class="f" for="dColeta2">Data da coleta</label>
+      <input type="date" id="dColeta2">
+      <label class="f" for="vTexto">Resultado principal <small>(opcional: o médico lê o laudo inteiro)</small></label>
+      <input type="text" id="vTexto" maxlength="200" placeholder="ex.: glicemia 98; troponina negativa">
+      <p class="sub" id="obsExame" style="margin-top:8px"></p>
+    </div>
+
+    <button class="btn" id="enviaExame">Enviar para o Dr. Luis Felipe</button>
+    <p class="note">Os exames vão só para o seu médico e para o seu prontuário. Este não é um canal de emergência: em urgência, procure o pronto-socorro ou ligue <b>192</b> (SAMU).</p>
+  </section>
+
+  <!-- ================= PESO E SINTOMAS ================= -->
+  <section id="t-diario" hidden>
+    <div class="card">
+      <h2>Como você está?</h2>
+      <p class="sub">Uma vez por semana nos primeiros 2 meses; depois, pelo menos uma vez por mês. E sempre que algo diferente acontecer.</p>
+      <label class="f" for="dReg">Data</label>
+      <input type="date" id="dReg">
+      <div class="g2">
+        <div><label class="f" for="vPeso">Peso <small>(kg)</small></label><input type="number" class="big" id="vPeso" inputmode="decimal" step="0.1" min="30" max="300"></div>
+        <div><label class="f" for="vCint">Cintura <small>(cm, no umbigo)</small></label><input type="number" class="big" id="vCint" inputmode="decimal" step="0.5" min="40" max="250"></div>
+      </div>
+      <details style="margin-top:10px"><summary class="sub" style="cursor:pointer;font-weight:700">Pressão, batimentos e temperatura (se tiver aparelho)</summary>
+        <div class="g2">
+          <div><label class="f" for="vPa">Pressão <small>(ex.: 12/8)</small></label><input type="text" id="vPa" inputmode="numeric" maxlength="7"></div>
+          <div><label class="f" for="vFc">Batimentos por minuto</label><input type="number" id="vFc" inputmode="numeric" min="30" max="220"></div>
+          <div><label class="f" for="vTemp">Temperatura <small>(°C)</small></label><input type="number" id="vTemp" inputmode="decimal" step="0.1" min="34" max="42"></div>
+        </div>
+      </details>
+    </div>
+
+    <div class="card">
+      <h2>Desde o último registro, você teve…</h2>
+      <p class="sub">Marque tudo o que aconteceu. Se nada, marque “Nada disso”.</p>
+      <div class="opts" id="sint"></div>
+      <div id="alertaSint"></div>
+      <label class="f" for="evac">Quantas vezes evacuou nos últimos 7 dias?</label>
+      <div class="opts" id="evac">
+        <button type="button" data-v="0-1">0 ou 1</button>
+        <button type="button" data-v="2">2</button>
+        <button type="button" data-v="3-4">3 ou 4</button>
+        <button type="button" data-v="5+">5 ou mais</button>
+      </div>
+      <label class="f">Tomou a clozapina certinho?</label>
+      <div class="opts" id="adesao">
+        <button type="button" data-v="sim">Todos os dias</button>
+        <button type="button" data-v="1">Esqueci 1 dia</button>
+        <button type="button" data-v="2+">Esqueci 2 dias ou mais seguidos</button>
+      </div>
+      <div class="alert" id="alertaAdesao" hidden><b>Ficou 2 dias ou mais sem tomar?</b> Não volte na dose de antes por conta própria: fale com o consultório antes. Depois de uma pausa, a dose precisa recomeçar mais baixa.</div>
+      <label class="f">Fumo</label>
+      <div class="opts" id="fumo">
+        <button type="button" data-v="nao">Não fumo</button>
+        <button type="button" data-v="igual">Fumo como sempre</button>
+        <button type="button" data-v="mudou">Mudei: parei, reduzi ou aumentei</button>
+      </div>
+      <label class="f" for="obsReg">Quer contar algo? <small>(opcional)</small></label>
+      <textarea id="obsReg" maxlength="500" placeholder="Ex.: muita saliva à noite; dormindo 12 horas"></textarea>
+    </div>
+
+    <div class="card" id="cardPeso" hidden>
+      <h2>Meu peso</h2>
+      <div id="grafPeso"></div>
+    </div>
+
+    <button class="btn" id="enviaReg">Enviar para o Dr. Luis Felipe</button>
+    <p class="note">Não é um canal de emergência: em urgência, procure o pronto-socorro ou ligue <b>192</b>.</p>
+  </section>
+
+  <!-- ================= GUIA ================= -->
+  <section id="t-guia" hidden>
+    <div class="card">
+      <h2>Guia da clozapina</h2>
+      <p class="sub">Um guia para o paciente e a família, escrito pelo Dr. Luis Felipe Jardim. Leia por partes. Ele não substitui as orientações da sua consulta.</p>
+    </div>
+    <div id="guia"></div>
+  </section>
+
+  <!-- ================= ENVIADO ================= -->
+  <div class="card" id="enviado" hidden>
+    <h2 id="envTit">Recebido, obrigado!</h2>
+    <div id="envStatus"></div>
+    <p class="sub" id="envTxt" style="margin-top:10px"></p>
+    <button class="btn sec" id="voltar">Voltar ao início</button>
+  </div>
+
+  <footer>Dr. Luis Felipe Jardim · Médico psiquiatra e psicoterapeuta<br>CRM-SC 12767 · RQE 22739<br>WhatsApp do consultório: (48) 99209-2831</footer>
+</div>
+
+<div class="modal" id="modal" hidden role="alertdialog" aria-modal="true" aria-labelledby="mTit">
+  <div class="box">
+    <h2 id="mTit">Atenção</h2>
+    <div id="mTxt"></div>
+    <a class="zap" id="mZap" href="#" target="_blank" rel="noopener">Falar com o consultório agora</a>
+    <button class="btn sec" id="mOk">Entendi</button>
+  </div>
+</div>
+
+<script src="clozapina-regras.js?v=1"></script>
+<script>
+/* ---------- configuração ---------- */
+// Endereço /exec do Apps Script (integracao/clozapina.gs). Enquanto vazio, os números vão pelo formulário do consultório
+// e o arquivo fica no celular (o paciente é orientado a mandar pelo WhatsApp).
+const CLOZ_URL = "";
+const FORM = "https://docs.google.com/forms/d/e/1FAIpQLSe9mXjLDkPk8fOvcG7DD49wKGn_biyGz3wDrZLVA17B8jdd2g/formResponse";
+const E_COD = "entry.1044444738", E_RESP = "entry.364211632";
+const ZAP = "5548992092831";
+const PDFJS = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
+
+const $ = (id) => document.getElementById(id);
+const Q = new URLSearchParams(location.search);
+const cod = (Q.get("c") || "").trim().toUpperCase();
+const nome = (Q.get("n") || "").trim().slice(0, 30);
+const KEY = "cloz:" + cod;
+const hoje = CLOZ.iso(new Date());
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const brCurta = (s) => s ? s.slice(8, 10) + "/" + s.slice(5, 7) : "—";
+
+function ler() { try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { return {}; } }
+function gravar() { try { localStorage.setItem(KEY, JSON.stringify(H)); } catch (e) {} }
+let H = ler(); H.hemo = H.hemo || []; H.exames = H.exames || {}; H.regs = H.regs || [];
+const inicioLink = /^\d{4}-\d{2}-\d{2}$/.test(Q.get("i") || "") ? Q.get("i") : null;
+const inicio = () => inicioLink || H.inicio || null;
+
+if (nome) $("titulo").textContent = "Minha clozapina · " + nome;
+if (!/^[A-Z0-9]{6,16}$/.test(cod)) { $("semCodigo").hidden = false; $("tabs").hidden = true; $("t-inicio").hidden = true; }
+
+/* ---------- abas ---------- */
+function aba(t) {
+  document.querySelectorAll("#tabs button").forEach((b) => b.setAttribute("aria-selected", b.dataset.t === t));
+  ["inicio", "exame", "diario", "guia"].forEach((x) => $("t-" + x).hidden = x !== t);
+  $("enviado").hidden = true;
+  if (t === "guia" && !$("guia").innerHTML) $("guia").innerHTML = GUIA;
+  scrollTo(0, 0);
+}
+$("tabs").onclick = (e) => { const b = e.target.closest("button"); if (b) aba(b.dataset.t); };
+$("voltar").onclick = () => aba("inicio");
+
+/* ---------- botões de escolha ---------- */
+const escolha = {};
+function grupo(id, multi, aoMudar) {
+  const box = $(id); escolha[id] = multi ? [] : (box.querySelector("button.on") || {}).dataset?.v || null;
+  box.addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    const v = b.dataset.v;
+    if (!multi) { escolha[id] = v; box.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x.dataset.v === v)); }
+    else {
+      let s = new Set(escolha[id]);
+      if (v === "nada") s = s.has("nada") ? new Set() : new Set(["nada"]);
+      else { s.delete("nada"); s.has(v) ? s.delete(v) : s.add(v); }
+      escolha[id] = [...s];
+      box.querySelectorAll("button").forEach((x) => x.classList.toggle("on", s.has(x.dataset.v)));
+    }
+    aoMudar && aoMudar();
+  });
+}
+
+/* ---------- INÍCIO ---------- */
+function ultimoHemo() { const r = H.hemo.slice().sort((a, b) => a.d < b.d ? -1 : 1); return r[r.length - 1] || null; }
+function renderInicio() {
+  const ini = inicio();
+  $("inicioBox").hidden = !!inicioLink;
+  if (ini) $("inicioData").value = ini;
+  const u = ultimoHemo();
+  const p = CLOZ.proximoHemograma(ini, u ? { data: u.d, nivel: u.nivel } : null, hoje);
+  $("proxData").textContent = CLOZ.brData(p.data);
+  $("proxRitmo").textContent = p.motivo;
+  let av = "";
+  if (u && u.nivel === "suspender") av = `<div class="status st-suspender"><div><b>Último exame pediu suspensão.</b><br>Siga a orientação que o consultório passou. Se ainda não falou com o Dr. Luis Felipe, fale agora.</div></div>`;
+  else if (p.atrasoDias > 0) av = `<div class="alert"><b>Hemograma atrasado ${p.atrasoDias} dia${p.atrasoDias > 1 ? "s" : ""}.</b> Faça o quanto antes e envie aqui. Sem o exame em dia, a farmácia pode não liberar a clozapina.</div>`;
+  else if (u) av = `<div class="status st-${u.nivel}"><div>Último hemograma (${brCurta(u.d)}): <b>${CLOZ.NIVEL[u.nivel].rotulo}</b></div></div>`;
+  $("proxAviso").innerHTML = av;
+  desenhaHemo();
+  const ag = CLOZ.agendaExames(ini, H.exames, hoje);
+  $("agenda").innerHTML = !ini ? `<li>Informe acima quando começou a clozapina para ver o calendário.</li>`
+    : ag.length ? ag.slice(0, 6).map((a) => `<li><span>${esc(a.nome)}</span><span class="${a.atrasoDias ? "atr" : ""}">${a.atrasoDias ? "pendente" : brCurta(a.data)}</span></li>`).join("")
+    : `<li>Nenhum exame pendente agora.</li>`;
+}
+$("inicioData").onchange = () => { const v = $("inicioData").value; if (v && v <= hoje) { H.inicio = v; gravar(); renderInicio(); } };
+
+function desenhaHemo() {
+  const r = H.hemo.slice().sort((a, b) => a.d < b.d ? -1 : 1).slice(-26);
+  $("cardGraf").hidden = !r.length; if (!r.length) return;
+  const W = 520, Hh = 220, pl = 44, pr = 12, pt = 14, pb = 26;
+  const vals = r.flatMap((x) => [x.neutro, x.leuco].filter((v) => v != null));
+  const hi = Math.max(5000, Math.ceil(Math.max(...vals) / 1000) * 1000), lo = 0;
+  const t0 = Date.parse(r[0].d), t1 = Date.parse(r[r.length - 1].d), span = Math.max(t1 - t0, 1);
+  const x = (d) => r.length === 1 ? pl + (W - pl - pr) / 2 : pl + (Date.parse(d) - t0) / span * (W - pl - pr);
+  const y = (v) => pt + (1 - (v - lo) / (hi - lo)) * (Hh - pt - pb);
+  let g = `<rect x="${pl}" y="${y(1500)}" width="${W - pl - pr}" height="${y(0) - y(1500)}" fill="var(--alert-bg)"/>`
+    + `<rect x="${pl}" y="${y(2000)}" width="${W - pl - pr}" height="${y(1500) - y(2000)}" fill="#FBEFD9"/>`
+    + `<text x="${W - pr - 4}" y="${y(750) + 4}" text-anchor="end" style="fill:var(--bad-text);font-weight:700">abaixo de 1.500: suspender</text>`
+    + `<text x="${W - pr - 4}" y="${y(1750) + 4}" text-anchor="end" style="fill:#6B4A0E;font-weight:700">vigilância</text>`;
+  for (let v = 0; v <= hi; v += hi > 8000 ? 2000 : 1000) g += `<line x1="${pl}" x2="${W - pr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${pl - 6}" y="${y(v) + 4}" text-anchor="end">${v.toLocaleString("pt-BR")}</text>`;
+  function linha(k, cor, larg) {
+    const pts = r.filter((p) => p[k] != null).map((p) => [x(p.d), y(p[k]), p]);
+    if (pts.length > 1) g += `<path d="${pts.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + "," + p[1].toFixed(1)).join("")}" fill="none" stroke="${cor}" stroke-width="${larg}" stroke-linejoin="round"/>`;
+    return pts;
+  }
+  linha("leuco", "var(--oliva-dourado)", 2);
+  const pn = linha("neutro", "var(--brand)", 3);
+  pn.forEach((p, i) => { g += `<circle cx="${p[0]}" cy="${p[1]}" r="${i === pn.length - 1 ? 6 : 4}" fill="${p[2].nivel === "suspender" ? "var(--bad)" : p[2].nivel === "vigilancia" ? "var(--mid)" : "var(--brand)"}"/>`; });
+  if (pn.length) { const l = pn[pn.length - 1]; g += `<text x="${l[0]}" y="${l[1] - 10}" text-anchor="${pn.length > 1 ? "end" : "middle"}" style="font-weight:800;fill:var(--ink)">${l[2].neutro.toLocaleString("pt-BR")}</text>`; }
+  // datas no eixo: primeira, última e as do meio que não encostam nas vizinhas
+  let ultX = -99; const marcas = [];
+  r.forEach((p, i) => { const px = x(p.d); if (i === r.length - 1) { while (marcas.length && px - marcas[marcas.length - 1][0] < 44) marcas.pop(); marcas.push([px, p, "end"]); } else if (px - ultX >= 44) { marcas.push([px, p, i ? "middle" : "start"]); ultX = px; } });
+  marcas.forEach(([px, p, a]) => g += `<text x="${px}" y="${Hh - 8}" text-anchor="${a}">${brCurta(p.d)}</text>`);
+  $("graf").innerHTML = `<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Gráfico dos neutrófilos e leucócitos">${g}</svg>
+    <p class="sub" style="margin-top:4px"><b style="color:var(--brand)">━</b> neutrófilos &nbsp; <b style="color:var(--oliva-dourado)">━</b> leucócitos</p>`;
+  $("tabHemo").innerHTML = `<tr><th>Coleta</th><th>Leucócitos</th><th>Neutrófilos</th><th>Situação</th></tr>` + r.slice(-6).reverse().map((p) =>
+    `<tr><td>${brCurta(p.d)}</td><td>${CLOZ.mil(p.leuco)}</td><td>${CLOZ.mil(p.neutro)}</td><td><span class="pill st-${p.nivel}">${CLOZ.NIVEL[p.nivel].rotulo}</span></td></tr>`).join("");
+}
+
+/* ---------- ENVIAR EXAME ---------- */
+let arquivo = null; // { mime, nome, b64 }
+let leitura = "manual";
+grupo("tipoExame", false, () => {
+  const t = escolha.tipoExame;
+  $("valoresHemo").hidden = t !== "hemo"; $("valoresOutro").hidden = t === "hemo";
+  const e = CLOZ.exame(t); $("obsExame").textContent = e && e.obs ? e.obs : "";
+});
+$("dColeta").value = $("dColeta2").value = $("dReg").value = hoje;
+["dColeta", "dColeta2", "dReg"].forEach((k) => $(k).max = hoje);
+
+function lerArquivo(f) { return new Promise((ok, erro) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = erro; r.readAsDataURL(f); }); }
+async function comprimir(f) {
+  const url = await lerArquivo(f);
+  const img = await new Promise((ok, erro) => { const i = new Image(); i.onload = () => ok(i); i.onerror = erro; i.src = url; });
+  const s = Math.min(1, 2000 / Math.max(img.width, img.height));
+  const c = document.createElement("canvas"); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", 0.82);
+}
+$("fFoto").onchange = async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  $("prev").textContent = "Preparando a foto…";
+  try {
+    const url = await comprimir(f);
+    arquivo = { mime: "image/jpeg", nome: "foto.jpg", b64: url.split(",")[1] }; leitura = "manual";
+    $("prev").innerHTML = `Foto pronta. Agora digite os números abaixo, conferindo com a foto.<img src="${url}" alt="Foto do exame">`;
+    $("leituraMsg").innerHTML = "Digite os valores como estão no laudo, em <b>/mm³</b> (ex.: 6.500). Se o laudo mostrar “10³/µL” (ex.: 6,5), pode digitar assim mesmo: o app converte.";
+  } catch (err) { $("prev").textContent = "Não consegui abrir esta foto. Tente outra."; }
+};
+$("fPdf").onchange = async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  if (f.size > 6 * 1024 * 1024) { $("prev").textContent = "O PDF é grande demais (máximo 6 MB). Mande uma foto do resultado."; return; }
+  const url = await lerArquivo(f);
+  arquivo = { mime: "application/pdf", nome: "laudo.pdf", b64: url.split(",")[1] }; leitura = "manual";
+  $("prev").innerHTML = `📄 <b>${esc(f.name)}</b> pronto para enviar.`;
+  if (escolha.tipoExame !== "hemo") return;
+  $("prev").innerHTML += " Lendo os números…";
+  try {
+    const t = await textoPdf(f);
+    const v = CLOZ.lerLaudo(t);
+    const achou = [];
+    if (v.leuco) { $("vLeuco").value = CLOZ.mil(v.leuco); achou.push("leucócitos"); }
+    if (v.neutro) { $("vNeutro").value = CLOZ.mil(v.neutro); achou.push("neutrófilos"); }
+    if (v.eosino != null) $("vEosino").value = CLOZ.mil(v.eosino);
+    if (v.plaq) $("vPlaq").value = CLOZ.mil(v.plaq);
+    if (v.data && v.data <= hoje) { $("dColeta").value = v.data; achou.push("data"); }
+    if (achou.length) { leitura = "pdf"; $("prev").innerHTML = `📄 <b>${esc(f.name)}</b>: li ${achou.join(", ")}.`; $("leituraMsg").innerHTML = "<b>Confira se os números abaixo estão iguais ao laudo.</b> Corrija se algum estiver diferente."; }
+    else $("prev").innerHTML = `📄 <b>${esc(f.name)}</b> pronto. Não consegui ler os números sozinho: digite abaixo.`;
+    previa();
+  } catch (err) { $("prev").innerHTML = `📄 <b>${esc(f.name)}</b> pronto. Digite os números abaixo.`; }
+};
+function carregaScript(src) { return new Promise((ok, erro) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = erro; document.head.appendChild(s); }); }
+async function textoPdf(f) {
+  if (!window.pdfjsLib) { await carregaScript(PDFJS + "pdf.min.js"); pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + "pdf.worker.min.js"; }
+  const doc = await pdfjsLib.getDocument({ data: await f.arrayBuffer() }).promise;
+  let out = "";
+  for (let i = 1; i <= Math.min(doc.numPages, 4); i++) {
+    const c = await (await doc.getPage(i)).getTextContent();
+    const linhas = {};
+    c.items.forEach((it) => { const yk = Math.round(it.transform[5] / 3); (linhas[yk] = linhas[yk] || []).push(it); });
+    Object.keys(linhas).sort((a, b) => b - a).forEach((k) => { out += linhas[k].sort((a, b) => a.transform[4] - b.transform[4]).map((it) => it.str).join(" ") + "\n"; });
+  }
+  return out;
+}
+// campos de número comum (peso, cintura…): o navegador já entrega com ponto decimal
+const numV = (id) => { const s = $(id).value.trim(); if (s === "") return null; const n = Number(s.replace(",", ".")); return isFinite(n) ? n : NaN; };
+// células/mm³ digitadas: "6.500", "6500" ou "6,5" (10³/µL → ×1000)
+const celulas = (id) => {
+  const s = $(id).value.trim().replace(/\s/g, ""); if (s === "") return null;
+  if (/^\d{1,3}([.,]\d{3})+$/.test(s)) return Number(s.replace(/[.,]/g, ""));
+  const n = Number(s.replace(",", ".")); if (!isFinite(n)) return NaN;
+  return n > 0 && n < 100 && /[.,]/.test(s) ? Math.round(n * 1000) : n;
+};
+function valoresHemo() { return { leuco: celulas("vLeuco"), neutro: celulas("vNeutro"), eosino: celulas("vEosino"), plaq: celulas("vPlaq") }; }
+function previa() {
+  const v = valoresHemo(); if (v.neutro == null && v.leuco == null) { $("previa").innerHTML = ""; return; }
+  const c = CLOZ.classificar(v, ultimoHemo());
+  $("previa").innerHTML = `<div class="status st-${c.nivel}"><div><b>${c.rotulo}</b>${c.motivos.length ? "<br>" + c.motivos.map(esc).join("<br>") : ""}</div></div>`;
+}
+["vLeuco", "vNeutro", "vEosino", "vPlaq"].forEach((k) => $(k).addEventListener("input", previa));
+
+async function enviar(payload, resumoForm) {
+  payload.v = 1; payload.c = cod; payload.n = nome; payload.i = inicio(); payload.ts = Date.now();
+  if (CLOZ_URL) {
+    const r = await fetch(CLOZ_URL, { method: "POST", body: JSON.stringify(payload) });
+    const j = await r.json().catch(() => ({}));
+    if (!j.ok) throw new Error(j.erro || "falha");
+    return { arquivoGuardado: !!payload.arquivo };
+  }
+  const fd = new URLSearchParams(); fd.set(E_COD, cod); fd.set(E_RESP, resumoForm);
+  await fetch(FORM, { method: "POST", mode: "no-cors", body: fd });
+  return { arquivoGuardado: false };
+}
+
+$("enviaExame").onclick = async () => {
+  const t = escolha.tipoExame, btn = $("enviaExame");
+  let payload, resumo, cls = null, d;
+  if (t === "hemo") {
+    d = $("dColeta").value; const v = valoresHemo();
+    ["vLeuco", "vNeutro"].forEach((k) => $(k).classList.remove("err-in"));
+    if (!d || d > hoje) { $("dColeta").classList.add("err-in"); return alert("Confira a data da coleta."); }
+    if (v.leuco == null || isNaN(v.leuco) || v.leuco < 300 || v.leuco > 80000) { $("vLeuco").classList.add("err-in"); $("vLeuco").focus(); return alert("Confira os leucócitos, em /mm³ (ex.: 6500)."); }
+    if (v.neutro == null || isNaN(v.neutro) || v.neutro < 0 || v.neutro > v.leuco) { $("vNeutro").classList.add("err-in"); $("vNeutro").focus(); return alert("Confira os neutrófilos, em /mm³. Eles não podem ser maiores que os leucócitos."); }
+    if (!arquivo && !confirm("Você não anexou a foto ou o PDF. O médico precisa ver o laudo. Enviar só os números mesmo assim?")) return;
+    ["eosino", "plaq"].forEach((k) => { if (v[k] != null && isNaN(v[k])) v[k] = null; });
+    cls = CLOZ.classificar(v, ultimoHemo());
+    payload = { tipo: "hemograma", data: d, valores: v, leitura, nivel: cls.nivel, arquivo };
+    resumo = ["v1", "e=clozapina", "t=hemograma", "d=" + d, "leuco=" + v.leuco, "neutro=" + v.neutro, v.eosino != null ? "eosino=" + v.eosino : "", v.plaq ? "plaq=" + v.plaq : "", "nivel=" + cls.nivel, "i=" + (inicio() || ""), "arq=" + (arquivo ? "celular" : "nao")].filter(Boolean).join(";");
+  } else {
+    d = $("dColeta2").value;
+    if (!d || d > hoje) return alert("Confira a data da coleta.");
+    if (!arquivo && !$("vTexto").value.trim()) return alert("Anexe a foto ou o PDF do exame.");
+    payload = { tipo: "exame", exame: t, data: d, texto: $("vTexto").value.trim().slice(0, 200), arquivo };
+    resumo = ["v1", "e=clozapina", "t=exame", "x=" + t, "d=" + d, "txt=" + encodeURIComponent(payload.texto), "arq=" + (arquivo ? "celular" : "nao")].join(";");
+  }
+  btn.disabled = true; btn.textContent = "Enviando…";
+  try {
+    const r = await enviar(payload, resumo);
+    if (t === "hemo") { H.hemo = H.hemo.filter((x) => x.d !== d).concat({ d, ...payload.valores, nivel: cls.nivel }); }
+    else { H.exames[t] = [...new Set([...(H.exames[t] || []), d])]; }
+    gravar();
+    concluido(t === "hemo" ? cls : null, r.arquivoGuardado || !arquivo);
+    arquivo = null; $("prev").innerHTML = ""; ["vLeuco", "vNeutro", "vEosino", "vPlaq", "vTexto", "fFoto", "fPdf"].forEach((k) => $(k).value = ""); $("previa").innerHTML = "";
+  } catch (e) { alert("Não foi possível enviar. Confira a internet e tente de novo."); }
+  btn.disabled = false; btn.textContent = "Enviar para o Dr. Luis Felipe";
+};
+
+function concluido(cls, arquivoOk) {
+  ["inicio", "exame", "diario", "guia"].forEach((x) => $("t-" + x).hidden = true);
+  $("enviado").hidden = false; scrollTo(0, 0);
+  renderInicio();
+  const p = CLOZ.proximoHemograma(inicio(), ultimoHemo() ? { data: ultimoHemo().d, nivel: ultimoHemo().nivel } : null, hoje);
+  $("envStatus").innerHTML = cls ? `<div class="status st-${cls.nivel}"><div><b>${cls.rotulo}</b>${cls.motivos.length ? "<br>" + cls.motivos.map(esc).join("<br>") : ""}</div></div>` : "";
+  let txt = "O Dr. Luis Felipe recebeu o seu exame e ele vai para o seu prontuário.";
+  if (cls && cls.nivel === "normal") txt = "Resultado dentro do esperado. Continue a clozapina normalmente.";
+  if (cls && cls.nivel === "atencao") txt = "Os números estão na faixa segura, mas caíram bastante desde o último exame. Continue a clozapina e repita o hemograma nesta semana. O consultório pode entrar em contato.";
+  if (cls && cls.nivel === "vigilancia") txt = "Valores um pouco baixos. Continue a clozapina, mas o hemograma passa a ser 2 vezes por semana até normalizar. O Dr. Luis Felipe foi avisado e o consultório vai entrar em contato. Febre ou dor de garganta: procure atendimento no mesmo dia.";
+  txt += cls ? ` Próximo hemograma: até <b>${CLOZ.brData(p.data)}</b>.` : "";
+  if (!arquivoOk) txt += `<br><br><b>Mande também a foto ou o PDF do exame pelo WhatsApp do consultório</b>, para ir ao seu prontuário.`;
+  $("envTxt").innerHTML = txt;
+  if (cls && cls.nivel === "suspender") critico("Não tome a próxima dose de clozapina", `<p>${cls.motivos.map(esc).join("<br>")}</p><p><b>Não tome a próxima dose até falar com o Dr. Luis Felipe.</b> Mande mensagem ou ligue agora para o consultório. O médico já foi avisado.</p><p>Se tiver <b>febre, dor de garganta, feridas na boca</b> ou se sentir mal, vá ao <b>pronto-socorro</b> e diga que usa clozapina e que o exame veio baixo. Leve este exame.</p><p>Às vezes o valor baixo é só do momento e volta ao normal. Mas só o médico pode decidir quando voltar a tomar.</p>`);
+}
+
+function critico(tit, html) {
+  $("mTit").textContent = tit; $("mTxt").innerHTML = html;
+  $("mZap").href = "https://wa.me/" + ZAP + "?text=" + encodeURIComponent("Urgente – clozapina" + (nome ? " – " + nome : "") + ": " + tit);
+  $("modal").hidden = false; $("mOk").focus();
+}
+$("mOk").onclick = () => $("modal").hidden = true;
+
+/* ---------- PESO E SINTOMAS ---------- */
+$("sint").innerHTML = `<button type="button" data-v="nada">Nada disso</button>` + CLOZ.SINTOMAS.map((s) => `<button type="button" data-v="${s.id}" class="${s.nivel === "ps" ? "urg" : ""}">${esc(s.nome)}</button>`).join("");
+grupo("sint", true, avisoSint); grupo("evac"); grupo("adesao", false, () => $("alertaAdesao").hidden = escolha.adesao !== "2+"); grupo("fumo");
+function semanaTrat() { const i = inicio(); return i ? Math.floor(CLOZ.difDias(i, hoje) / 7) : null; }
+function avisoSint() {
+  const ids = (escolha.sint || []).filter((x) => x !== "nada");
+  const lst = ids.map(CLOZ.sintoma).filter((s) => s && s.alerta && s.nivel !== "consulta");
+  $("alertaSint").innerHTML = lst.length ? `<div class="alert">${lst.map((s) => `<b>${esc(s.nome)}:</b> ${esc(s.alerta)}`).join("<br>")}</div>` : "";
+}
+function desenhaPeso() {
+  const r = H.regs.filter((x) => x.kg).sort((a, b) => a.d < b.d ? -1 : 1);
+  $("cardPeso").hidden = r.length < 2; if (r.length < 2) return;
+  const W = 520, Hh = 170, pl = 38, pr = 12, pt = 14, pb = 24, vs = r.map((x) => x.kg);
+  let lo = Math.floor(Math.min(...vs) - 1), hi = Math.ceil(Math.max(...vs) + 1);
+  const t0 = Date.parse(r[0].d), span = Math.max(Date.parse(r[r.length - 1].d) - t0, 1);
+  const x = (d) => pl + (Date.parse(d) - t0) / span * (W - pl - pr), y = (v) => pt + (1 - (v - lo) / (hi - lo)) * (Hh - pt - pb);
+  let g = "";
+  const passo = Math.max(1, Math.round((hi - lo) / 4));
+  for (let v = lo; v <= hi; v += passo) g += `<line x1="${pl}" x2="${W - pr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${pl - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+  g += `<path d="${r.map((p, i) => (i ? "L" : "M") + x(p.d).toFixed(1) + "," + y(p.kg).toFixed(1)).join("")}" fill="none" stroke="var(--brand)" stroke-width="3"/>`;
+  r.forEach((p) => g += `<circle cx="${x(p.d)}" cy="${y(p.kg)}" r="4" fill="var(--brand)"/>`);
+  g += `<text x="${pl}" y="${Hh - 6}">${brCurta(r[0].d)}</text><text x="${W - pr}" y="${Hh - 6}" text-anchor="end">${brCurta(r[r.length - 1].d)}</text>`;
+  const dif = r[r.length - 1].kg - r[0].kg, pct = dif / r[0].kg * 100;
+  $("grafPeso").innerHTML = `<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Gráfico do peso">${g}</svg><p class="sub">Desde ${brCurta(r[0].d)}: <b>${dif > 0 ? "+" : ""}${dif.toFixed(1).replace(".", ",")} kg</b> (${pct > 0 ? "+" : ""}${pct.toFixed(1).replace(".", ",")}%)</p>`;
+}
+$("enviaReg").onclick = async () => {
+  const d = $("dReg").value, kg = numV("vPeso"), cin = numV("vCint"), fc = numV("vFc"), temp = numV("vTemp"), pa = $("vPa").value.trim();
+  const sint = escolha.sint || [];
+  if (!d || d > hoje) return alert("Confira a data.");
+  if (kg != null && (isNaN(kg) || kg < 30 || kg > 300)) { $("vPeso").focus(); return alert("Confira o peso (ex.: 72,5)."); }
+  if (!sint.length) { $("sint").scrollIntoView({ behavior: "smooth", block: "center" }); return alert("Marque o que aconteceu, ou “Nada disso”."); }
+  const ids = sint.filter((x) => x !== "nada");
+  if (temp != null && temp >= 38 && !ids.includes("febre")) ids.push("febre");
+  if (escolha.evac === "0-1" && !ids.includes("semevac")) ids.push("semevac");
+  if (escolha.fumo === "mudou" && !ids.includes("fumo")) ids.push("fumo");
+  const sem = semanaTrat();
+  let grav = CLOZ.gravidadeSintomas(ids);
+  if (fc != null && fc >= 120 && grav !== "ps") grav = "hoje";
+  if (ids.includes("palpi") && sem != null && sem < 8) grav = "ps";
+  const payload = { tipo: "registro", data: d, peso: kg, cintura: cin, pa, fc, temp, sintomas: ids, evac: escolha.evac, adesao: escolha.adesao, fumo: escolha.fumo, obs: $("obsReg").value.trim().slice(0, 500), gravidade: grav, semana: sem };
+  const resumo = ["v1", "e=clozapina", "t=registro", "d=" + d, kg ? "kg=" + kg : "", cin ? "cin=" + cin : "", pa ? "pa=" + pa : "", fc ? "fc=" + fc : "", temp ? "temp=" + temp : "", "s=" + ids.join(","), escolha.evac ? "evac=" + escolha.evac : "", escolha.adesao ? "ad=" + escolha.adesao : "", escolha.fumo ? "fumo=" + escolha.fumo : "", "grav=" + (grav || "nenhuma"), payload.obs ? "obs=" + encodeURIComponent(payload.obs) : ""].filter(Boolean).join(";");
+  const btn = $("enviaReg"); btn.disabled = true; btn.textContent = "Enviando…";
+  try {
+    await enviar(payload, resumo);
+    H.regs = H.regs.filter((x) => x.d !== d).concat({ d, kg, cin }); gravar(); desenhaPeso();
+    ["inicio", "exame", "diario", "guia"].forEach((x) => $("t-" + x).hidden = true);
+    $("enviado").hidden = false; scrollTo(0, 0); $("envStatus").innerHTML = "";
+    $("envTxt").innerHTML = grav === "consulta" ? "Registro enviado. Esses efeitos são conhecidos e têm tratamento: o Dr. Luis Felipe vai ver e conversar com você na próxima consulta (ou antes, se precisar). Veja também o Guia." : grav ? "Registro enviado e o Dr. Luis Felipe foi avisado." : "Registro enviado. Obrigado!";
+    if (grav === "ps") critico("Procure atendimento hoje", `<p>Você marcou: <b>${ids.map(CLOZ.sintoma).filter((s) => s && s.nivel === "ps").map((s) => esc(s.nome)).join("; ") || "sinais importantes"}</b>.</p><p>Vá ao <b>pronto-socorro</b> hoje e diga que usa <b>clozapina</b>. Peça hemograma e, se tiver dor no peito ou falta de ar, eletrocardiograma e troponina.</p><p>Avise também o consultório pelo botão abaixo.</p>`);
+    else if (grav === "hoje") critico("Avise o consultório hoje", `<p>${ids.map(CLOZ.sintoma).filter((s) => s && s.nivel === "hoje").map((s) => `<b>${esc(s.nome)}:</b> ${esc(s.alerta)}`).join("<br>") || "Batimentos acima de 120 em repouso precisam de avaliação."}</p><p>O Dr. Luis Felipe foi avisado. Se piorar, procure o pronto-socorro e diga que usa clozapina.</p>`);
+  } catch (e) { alert("Não foi possível enviar. Confira a internet e tente de novo."); }
+  btn.disabled = false; btn.textContent = "Enviar para o Dr. Luis Felipe";
+};
+
+/* ---------- GUIA ---------- */
+const cap = (n, t, html) => `<details class="cap"><summary><span>${n}</span>${t}</summary><div class="txt">${html}</div></details>`;
+const GUIA = [
+cap(1, "O que é a clozapina e por que ela foi indicada", `
+<p>A clozapina é um antipsicótico diferente dos outros. Ela age em vários sistemas do cérebro ao mesmo tempo e, por isso, costuma funcionar quando outros remédios não funcionaram o suficiente.</p>
+<p>Ela é indicada principalmente quando:</p>
+<ul><li>os sintomas (vozes, desconfiança, ideias que não saem da cabeça, desorganização) continuaram mesmo depois de pelo menos dois tratamentos bem feitos;</li>
+<li>há pensamentos ou tentativas de suicídio repetidos na esquizofrenia;</li>
+<li>outros remédios causaram efeitos fortes nos movimentos (tremores, rigidez, inquietação);</li>
+<li>em algumas situações de humor grave que não responderam a outros caminhos.</li></ul>
+<p>É o tratamento com melhores resultados para esses casos. Muitas pessoas descrevem que a cabeça “fica mais quieta”, com menos internações e mais vida própria.</p>
+<p>O preço dessa eficácia é a <b>vigilância</b>: exames de sangue regulares e atenção a alguns sinais do corpo. Este guia explica tudo isso.</p>`),
+cap(2, "Como começa: a dose sobe devagar", `
+<p>A clozapina começa com uma dose bem pequena, que sobe aos poucos ao longo de semanas. Isso dá tempo ao corpo para se adaptar e evita tontura, desmaio e coração acelerado.</p>
+<ul><li>Siga exatamente a tabela de doses que recebeu na consulta. Não acelere por conta própria.</li>
+<li>Nas primeiras semanas é comum sono, tontura ao levantar, mais saliva e um pouco de febre baixa. Registre no app.</li>
+<li>O efeito completo pode levar semanas a meses. Não desanime se as primeiras semanas parecerem lentas.</li>
+<li>A dose da noite costuma ser maior, porque o sono ajuda a tolerar os efeitos.</li></ul>
+<h4>Se esquecer doses</h4>
+<p>Esqueceu uma dose e lembrou no mesmo dia? Tome. Se já estiver perto da próxima, pule e siga normal. <b>Nunca tome dose dobrada.</b></p>
+<p><b>Ficou 2 dias ou mais sem tomar?</b> Não volte na dose de antes. Depois de uma pausa, o corpo “esquece” a adaptação e a dose cheia pode causar desmaio ou convulsão. Fale com o consultório: a dose recomeça mais baixa e sobe de novo, geralmente mais rápido que da primeira vez.</p>`),
+cap(3, "Os exames de sangue: por que, quando e o que significam", `
+<p>Em cerca de 1 a cada 100 a 200 pessoas, a clozapina pode baixar muito os <b>neutrófilos</b>, as células de defesa contra infecções. Isso se chama <b>agranulocitose</b>. É raro, quase sempre acontece nos primeiros meses e, <b>quando é descoberto cedo pelo exame, é reversível</b> ao parar o remédio.</p>
+<p>Por isso o hemograma é obrigatório. No nosso consultório o ritmo é:</p>
+<ul><li><b>toda semana</b> nos primeiros 6 meses;</li><li><b>a cada 15 dias</b> nos 3 meses seguintes;</li><li><b>todo mês</b> depois disso, enquanto usar a clozapina.</li></ul>
+<h4>Como ler o seu resultado</h4>
+<ul><li><b>Normal:</b> leucócitos a partir de 3.500 e neutrófilos a partir de 2.000. Segue tudo igual.</li>
+<li><b>Vigilância:</b> leucócitos entre 3.000 e 3.500 ou neutrófilos entre 1.500 e 2.000. Continua o remédio, mas o exame passa a ser 2 vezes por semana até normalizar.</li>
+<li><b>Suspender:</b> leucócitos abaixo de 3.000 ou neutrófilos abaixo de 1.500. Não tome a próxima dose e fale com o médico no mesmo dia.</li></ul>
+<p>Um valor baixo isolado nem sempre é a clozapina: algumas pessoas têm naturalmente neutrófilos mais baixos, e o horário da coleta influencia (os neutrófilos costumam estar mais altos no fim da manhã do que bem cedo). Por isso o médico sempre olha a curva toda, e é para isso que serve o gráfico do app.</p>
+<h4>Dicas para o dia do exame</h4>
+<ul><li>Tente colher sempre no mesmo horário, de preferência no meio da manhã.</li>
+<li>Peça o resultado em PDF: o app lê os números sozinho.</li>
+<li>Envie no mesmo dia em que sair o resultado.</li>
+<li>A farmácia pode pedir o exame em dia para entregar a clozapina. Exame atrasado pode deixar você sem remédio.</li></ul>`),
+cap(4, "Sinais que pedem ajuda no mesmo dia", `
+<p>Guarde esta lista. Se acontecer, não espere a próxima consulta.</p>
+<h4>Infecção e defesas baixas</h4>
+<ul><li>Febre de 38 °C ou mais, calafrios.</li><li>Dor de garganta, feridas ou placas na boca.</li><li>Qualquer infecção que parece forte demais.</li></ul>
+<p>→ Hemograma <b>no mesmo dia</b>, mesmo fora da data.</p>
+<h4>Coração (principalmente nos 2 primeiros meses)</h4>
+<ul><li>Dor ou aperto no peito, falta de ar, cansaço intenso novo.</li><li>Coração disparado em repouso, acima de 120 batimentos.</li><li>Febre com mal-estar parecido com gripe nas primeiras semanas.</li></ul>
+<p>→ Pronto-socorro. Pedir eletrocardiograma, troponina e PCR. Isso pode ser <b>miocardite</b>, uma inflamação do coração rara, mas que precisa ser descoberta cedo.</p>
+<h4>Intestino</h4>
+<ul><li>3 dias ou mais sem evacuar.</li><li>Dor forte, barriga inchada e dura, vômitos.</li></ul>
+<p>→ Contato no mesmo dia; com dor ou vômitos, pronto-socorro.</p>
+<h4>Cérebro</h4>
+<ul><li>Convulsão, desmaio, abalos fortes no corpo.</li><li>Confusão, fala enrolada, sonolência que não deixa acordar direito.</li></ul>
+<p>→ Pronto-socorro. Em qualquer atendimento, diga: <b>“eu tomo clozapina”</b>, a dose e quando foi o último hemograma.</p>`),
+cap(5, "Intestino preso: o efeito mais subestimado", `
+<p>A clozapina deixa o intestino lento em grande parte das pessoas, e muitas vezes <b>sem a pessoa perceber</b>. Em casos raros, o intestino pode parar completamente, o que é uma emergência. Prevenir é simples e faz muita diferença.</p>
+<ul><li>Beba água ao longo do dia (cerca de 2 litros, se não houver restrição).</li>
+<li>Coma fibras: frutas com casca, verduras, feijão, aveia, linhaça. Mas fibra sem água piora: as duas andam juntas.</li>
+<li>Caminhe todos os dias.</li>
+<li>Vá ao banheiro no mesmo horário, de preferência depois do café da manhã.</li>
+<li>Anote quantas vezes evacua por semana no app. <b>Menos de 3 vezes por semana já é intestino preso</b> para quem usa clozapina.</li>
+<li>Laxativos como macrogol e senna são seguros e muitas vezes prescritos <b>de forma preventiva</b>. Não tenha vergonha de usar nem de contar.</li>
+<li>Evite fibras em pó em grande quantidade sem orientação, se o intestino já estiver muito lento.</li></ul>`),
+cap(6, "Saliva, sono, tontura, coração e xixi à noite", `
+<h4>Muita saliva (sialorreia)</h4>
+<p>É comum, principalmente à noite: o travesseiro amanhece molhado. Ajuda dormir de lado, com a cabeça mais alta e uma toalha no travesseiro. Existem remédios e ajustes que reduzem bastante. Conte na consulta.</p>
+<h4>Sono</h4>
+<p>Muito sono no início é esperado e costuma melhorar. Evite dirigir ou operar máquinas até saber como você reage. Sono que não melhora pode indicar dose ou nível no sangue alto.</p>
+<h4>Tontura ao levantar</h4>
+<p>Levante em etapas: sente na cama, espere alguns segundos, depois fique de pé. Beba água. Avise se tiver desmaio.</p>
+<h4>Coração acelerado</h4>
+<p>Um coração um pouco mais rápido é comum. Acima de 120 em repouso, ou com dor no peito e falta de ar, precisa de avaliação (veja o capítulo 4).</p>
+<h4>Xixi à noite (enurese)</h4>
+<p>Acontece com algumas pessoas e causa vergonha, mas é um efeito conhecido do remédio, não “culpa” de ninguém. Urinar antes de dormir e evitar muito líquido à noite ajuda. Existem tratamentos: conte ao médico.</p>
+<h4>Febre baixa no início</h4>
+<p>Nas primeiras semanas pode aparecer febre leve, que passa sozinha. Mesmo assim, avise: o médico vai pedir hemograma e, às vezes, troponina, para ter certeza.</p>`),
+cap(7, "Peso, açúcar e gordura no sangue", `
+<p>A clozapina aumenta o apetite e pode alterar o açúcar e a gordura no sangue. Isso é previsível, por isso é acompanhado desde o começo.</p>
+<ul><li>Registre peso e cintura no app: toda semana nos 2 primeiros meses, depois uma vez por mês.</li>
+<li>Glicemia, hemoglobina glicada e colesterol são pedidos no início, em 3 meses e depois de tempos em tempos.</li>
+<li>O ganho costuma ser maior nos primeiros meses: é a hora em que pequenas mudanças valem mais.</li>
+<li>Prefira água a refrigerante e sucos. A saliva aumentada e a boca seca levam muita gente a beber bebidas doces sem perceber.</li>
+<li>Monte o prato com metade de verduras e legumes. Tenha lanches simples por perto para não chegar com muita fome à refeição.</li>
+<li>Se o peso subir, existem medicações que ajudam e são usadas com segurança junto com a clozapina. Isso é conversado na consulta.</li>
+<li>Muita sede e muito xixi podem ser açúcar alto: avise.</li></ul>`),
+cap(8, "Cigarro, café, infecções e outros remédios", `
+<p>O nível de clozapina no sangue muda bastante com algumas situações. Conhecer isso evita muitos problemas.</p>
+<h4>Cigarro</h4>
+<p>A fumaça do cigarro (não a nicotina) acelera a eliminação da clozapina. Por isso:</p>
+<ul><li><b>Se parar de fumar</b>, mesmo numa internação ou num lugar onde não pode fumar, o nível pode subir muito em poucos dias, com sono forte, saliva, tontura e até convulsão. <b>Avise antes de parar</b>: a dose é ajustada. Adesivo ou chiclete de nicotina não mudam esse efeito.</li>
+<li>Se voltar a fumar, o nível cai e os sintomas podem voltar.</li></ul>
+<h4>Café</h4>
+<p>Muito café também pode aumentar o nível. Tente manter a quantidade de sempre, sem grandes mudanças.</p>
+<h4>Infecções</h4>
+<p>Uma infecção com febre (pneumonia, covid, gripe forte) pode elevar bastante o nível de clozapina. Se estiver muito sonolento durante uma infecção, avise: às vezes a dose é reduzida por alguns dias.</p>
+<h4>Outros remédios</h4>
+<p>Alguns antibióticos (como ciprofloxacino), a fluvoxamina e outros remédios aumentam muito o nível. Outros, como a carbamazepina, não devem ser usados junto, porque também podem baixar as defesas. <b>Antes de começar qualquer remédio novo</b>, inclusive receitado no pronto-socorro, diga que usa clozapina e avise o consultório.</p>
+<h4>Álcool</h4>
+<p>Álcool aumenta o sono, a tontura e o risco de desmaio. O melhor é evitar.</p>`),
+cap(9, "A dosagem de clozapina no sangue", `
+<p>Além do hemograma, às vezes o médico pede a dosagem da própria clozapina no sangue (e da norclozapina, a forma que o corpo produz a partir dela). Ela mostra se a dose está chegando ao cérebro na quantidade certa.</p>
+<ul><li>Colha pela manhã, cerca de 12 horas depois da dose da noite e <b>antes</b> da dose da manhã.</li>
+<li>Tome a dose do dia anterior normalmente e anote o horário.</li>
+<li>O exame é repetido quando muda o cigarro, numa infecção, ao iniciar outro remédio, com efeitos fortes ou quando a melhora não vem.</li></ul>`),
+cap(10, "Gravidez, dirigir e vida do dia a dia", `
+<ul><li><b>Gravidez:</b> se pensa em engravidar ou descobrir uma gravidez, avise logo, mas <b>não pare a clozapina de repente</b>. A decisão é planejada junto com o médico.</li>
+<li><b>Amamentação:</b> a clozapina passa para o leite. Converse antes.</li>
+<li><b>Dirigir:</b> só depois de estar estável e sem sono durante o dia, e com liberação médica.</li>
+<li><b>Calor:</b> a clozapina dificulta o controle da temperatura do corpo. Em dias muito quentes, beba água e evite exercício pesado no sol.</li>
+<li><b>Dentista:</b> boca seca ou saliva demais favorecem cárie. Escove bem e vá ao dentista regularmente.</li>
+<li><b>Viagens:</b> leve remédio sobrando e o último hemograma. Combine com o consultório onde colher o exame no destino.</li>
+<li><b>Vacinas:</b> mantenha em dia (gripe, covid, pneumonia). Infecção é o que mais mexe com a clozapina.</li></ul>`),
+cap(11, "Para a família", `
+<p>A família é parte importante deste tratamento. Algumas formas de ajudar:</p>
+<ul><li>Ajude a lembrar das datas do hemograma e a enviar pelo app.</li>
+<li>Observe o intestino, o sono e a saliva, que a própria pessoa às vezes não percebe ou tem vergonha de contar.</li>
+<li>Conheça os sinais do capítulo 4 e não hesite em procurar atendimento.</li>
+<li>Se a pessoa ficar 2 dias sem tomar, não deixe que volte na dose cheia: fale com o consultório.</li>
+<li>Avise se a pessoa parar de fumar ou for internada por qualquer motivo.</li>
+<li>Valorize as melhoras, mesmo pequenas. A resposta da clozapina costuma crescer ao longo de meses.</li></ul>`),
+cap(12, "Perguntas frequentes", `
+<h4>Vou precisar de exame de sangue para sempre?</h4>
+<p>Enquanto usar a clozapina, sim, uma vez por mês depois dos primeiros 9 meses. O risco de queda das defesas é muito menor depois do primeiro ano, mas não desaparece totalmente, e o exame mensal é a garantia.</p>
+<h4>Se der um exame baixo, nunca mais posso usar?</h4>
+<p>Depende do valor e da causa. Muitas vezes é só uma oscilação, e o remédio continua com mais exames. Quando há agranulocitose de verdade, a clozapina normalmente não é retomada. Cada caso é avaliado com cuidado.</p>
+<h4>Posso tomar paracetamol ou dipirona?</h4>
+<p>Paracetamol para dor e febre, sim, mas febre precisa ser comunicada. Evite usar a dipirona por conta própria: ela também pode, raramente, baixar as defesas. Pergunte antes.</p>
+<h4>Posso parar quando estiver bem?</h4>
+<p>Não pare por conta própria. Parar de repente pode trazer os sintomas de volta com força e causar mal-estar físico. Qualquer mudança é planejada na consulta de acompanhamento.</p>
+<h4>Os efeitos vão passar?</h4>
+<p>Sono, tontura e febre do início costumam melhorar em semanas. Saliva, intestino e peso precisam de cuidado contínuo, e há tratamento para cada um.</p>`)
+].join("");
+
+/* ---------- início ---------- */
+renderInicio(); desenhaPeso();
+if (Q.get("aba")) aba(Q.get("aba"));
+</script>
+</body>
+</html>
