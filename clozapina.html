@@ -10,6 +10,9 @@
 <link rel="stylesheet" href="marca/marca.css?v=2">
 <link rel="icon" href="marca/simbolo.svg" type="image/svg+xml">
 <meta name="theme-color" content="#656635">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Clozapina">
+<link rel="apple-touch-icon" href="consultorio/logo-vertical-offwhite.png">
 <style>
 /* Minha clozapina · app do paciente (link pessoal ?c=CÓDIGO&n=Nome&i=AAAA-MM-DD do início).
    Abas: Início (próximo exame, gráfico) · Enviar exame (foto/PDF + confirmação dos valores) · Peso e sintomas · Guia.
@@ -123,6 +126,15 @@ footer{text-align:center;color:var(--on-bg-soft);font-size:12px;margin-top:24px;
         <label class="f" for="inicioData">Quando você começou a tomar clozapina? <small>(usamos para saber o ritmo dos exames)</small></label>
         <input type="date" id="inicioData">
       </div>
+    </div>
+
+    <div class="card">
+      <h2>Lembretes no seu celular</h2>
+      <p class="sub">Coloque as datas do hemograma na agenda do celular, com aviso na véspera. O lembrete já segue o ritmo do tratamento (semanal, quinzenal e depois mensal).</p>
+      <button class="btn sec" id="ics">📅 Adicionar lembretes à minha agenda</button>
+      <details style="margin-top:10px"><summary class="sub" style="cursor:pointer;font-weight:700">Ter este app na tela do celular</summary>
+        <p class="sub" style="margin-top:6px"><b>iPhone:</b> no Safari, toque em Compartilhar (quadrado com seta) → “Adicionar à Tela de Início”.<br><b>Android:</b> no Chrome, toque nos três pontinhos → “Adicionar à tela inicial”.<br>Abra sempre por esse ícone: o seu código pessoal já vai junto.</p>
+      </details>
     </div>
 
     <div class="card" id="cardGraf" hidden>
@@ -411,6 +423,32 @@ function desenhaHemo() {
     `<tr><td>${brCurta(p.d)}</td><td>${CLOZ.mil(p.leuco)}</td><td>${CLOZ.mil(p.neutro)}</td><td><span class="pill st-${p.nivel}">${CLOZ.NIVEL[p.nivel].rotulo}</span></td></tr>`).join("");
 }
 
+/* ---------- lembretes na agenda do celular (.ics) ---------- */
+$("ics").onclick = () => {
+  const ini = inicio(), base = ultimoHemo() ? ultimoHemo().d : hoje;
+  const ymd = (s) => s.replace(/-/g, ""), d0 = (s) => s < hoje ? hoje : s;
+  const url = location.href.split("#")[0];
+  const ev = (uid, inicioEv, rrule, titulo) => ["BEGIN:VEVENT", "UID:" + uid + "-" + cod + "@clozapina", "DTSTAMP:" + ymd(hoje) + "T120000Z",
+    "DTSTART;VALUE=DATE:" + ymd(inicioEv), "DTEND;VALUE=DATE:" + ymd(CLOZ.somaDias(inicioEv, 1)), "RRULE:" + rrule, "SUMMARY:" + titulo,
+    "DESCRIPTION:Hemograma da clozapina. Depois envie o resultado pelo app: " + url, "URL:" + url,
+    "BEGIN:VALARM", "TRIGGER:-PT6H", "ACTION:DISPLAY", "DESCRIPTION:" + titulo + " amanhã", "END:VALARM", "END:VEVENT"].join("\r\n");
+  const evs = [];
+  if (ini) {
+    const s26 = CLOZ.somaDias(ini, 182), s39 = CLOZ.somaDias(ini, 273);
+    // próxima data de cada fase, alinhada ao último hemograma
+    const prox = (passo, de, ate) => { let d = base; while (d < de) d = CLOZ.somaDias(d, passo); while (d < hoje) d = CLOZ.somaDias(d, passo); return d < ate ? d : null; };
+    const a = prox(7, ini, s26), b = prox(14, s26, s39), c = prox(30, s39, "9999-12-31");
+    if (a) evs.push(ev("sem", d0(a), "FREQ=WEEKLY;UNTIL=" + ymd(s26), "Hemograma (clozapina) · semanal"));
+    if (b) evs.push(ev("quinz", d0(b), "FREQ=WEEKLY;INTERVAL=2;UNTIL=" + ymd(s39), "Hemograma (clozapina) · quinzenal"));
+    evs.push(ev("mens", d0(c || CLOZ.somaDias(base, 30)), "FREQ=MONTHLY;COUNT=36", "Hemograma (clozapina) · mensal"));
+  } else evs.push(ev("mens", d0(CLOZ.somaDias(base, 30)), "FREQ=MONTHLY;COUNT=36", "Hemograma (clozapina) · mensal"));
+  const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Dr Luis Felipe Jardim//Minha clozapina//PT", "CALSCALE:GREGORIAN", ...evs, "END:VCALENDAR"].join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([ics], { type: "text/calendar;charset=utf-8" }));
+  a.download = "hemograma-clozapina.ics"; document.body.appendChild(a); a.click(); a.remove();
+  alert("Abra o arquivo baixado e toque em “Adicionar” para colocar os lembretes na sua agenda. Se o médico mudar o ritmo dos exames, baixe de novo.");
+};
+
 /* ---------- ENVIAR EXAME ---------- */
 let arquivo = null; // { mime, nome, b64 }
 let leitura = "manual";
@@ -541,6 +579,7 @@ $("enviaExame").onclick = async () => {
 
 function concluido(cls, arquivoOk) {
   ["inicio", "exame", "diario", "guia"].forEach((x) => $("t-" + x).hidden = true);
+  document.querySelectorAll("#tabs button").forEach((b) => b.setAttribute("aria-selected", "false"));
   $("enviado").hidden = false; scrollTo(0, 0);
   renderInicio();
   const p = CLOZ.proximoHemograma(inicio(), ultimoHemo() ? { data: ultimoHemo().d, nivel: ultimoHemo().nivel } : null, hoje);
@@ -608,6 +647,7 @@ $("enviaReg").onclick = async () => {
     await enviar(payload, resumo);
     H.regs = H.regs.filter((x) => x.d !== d).concat({ d, kg, cin }); gravar(); desenhaPeso();
     ["inicio", "exame", "diario", "guia"].forEach((x) => $("t-" + x).hidden = true);
+    document.querySelectorAll("#tabs button").forEach((b) => b.setAttribute("aria-selected", "false"));
     $("enviado").hidden = false; scrollTo(0, 0); $("envStatus").innerHTML = "";
     $("envTxt").innerHTML = grav === "consulta" ? "Registro enviado. Esses efeitos são conhecidos e têm tratamento: o Dr. Luis Felipe vai ver e conversar com você na próxima consulta (ou antes, se precisar). Veja também o Guia." : grav ? "Registro enviado e o Dr. Luis Felipe foi avisado." : "Registro enviado. Obrigado!";
     if (grav === "ps") critico("Procure atendimento hoje", `<p>Você marcou: <b>${ids.map(CLOZ.sintoma).filter((s) => s && s.nivel === "ps").map((s) => esc(s.nome)).join("; ") || "sinais importantes"}</b>.</p><p>Vá ao <b>pronto-socorro</b> hoje e diga que usa <b>clozapina</b>. Peça hemograma e, se tiver dor no peito ou falta de ar, eletrocardiograma e troponina.</p><p>Avise também o consultório pelo botão abaixo.</p>`);
