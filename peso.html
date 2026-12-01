@@ -117,6 +117,7 @@ footer{text-align:center;color:var(--on-bg-soft);font-size:12px;margin-top:24px;
     </section>
 
     <div id="form">
+      <div class="info" id="atraso" hidden style="background:var(--card);box-shadow:var(--shadow-card)"></div>
       <section class="card">
         <label for="data" style="margin-top:0">Data da pesagem</label>
         <input type="date" id="data">
@@ -256,8 +257,25 @@ footer{text-align:center;color:var(--on-bg-soft);font-size:12px;margin-top:24px;
       <h2>Recebido, obrigado!</h2>
       <p>Seu registro foi enviado ao Dr. Luis Felipe. Veja acima como está a sua evolução.</p>
       <p class="note">Anote de novo daqui a uma semana, pelo mesmo link. Dúvidas: WhatsApp do consultório (48) 99209-2831.</p>
+      <p id="doneLemb" style="margin:10px 0 0"><button class="lnk" id="irLemb">Colocar um lembrete semanal no celular</button></p>
       <button id="novo" class="lnk">Fazer outro registro</button>
     </div>
+
+    <section class="card" id="lembPeso">
+      <details id="lembPesoD">
+        <summary>Lembrete semanal no celular <small style="font-weight:500;color:var(--soft)">&nbsp;(alarme na agenda)</small></summary>
+        <div class="sub">Um aviso toda semana, no dia e horário que você escolher, com o link para anotar. Fica na agenda do seu celular; nada é enviado a ninguém.</div>
+        <label>Dia da semana</label>
+        <div class="opts chips" id="lDia">
+          <button type="button" data-v="0">Dom</button><button type="button" data-v="1">Seg</button><button type="button" data-v="2">Ter</button><button type="button" data-v="3">Qua</button><button type="button" data-v="4">Qui</button><button type="button" data-v="5">Sex</button><button type="button" data-v="6">Sáb</button>
+        </div>
+        <label for="lHora">Horário <small>(de preferência ao acordar, em jejum)</small></label>
+        <input type="time" id="lHora" value="07:00" style="width:100%;font:16px var(--f-body);padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:var(--field);color:var(--ink)">
+        <a class="btn" id="lGoogle" href="#" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none">Adicionar na agenda do Google (Android)</a>
+        <button class="btn" id="lIcs" style="background:var(--field);border:1px solid var(--line);box-shadow:none">Adicionar no calendário do iPhone</button>
+        <div class="sub" id="lOk" style="margin-top:8px"></div>
+      </details>
+    </section>
   </section>
 
   <!-- ======================= PRESSÃO ======================= -->
@@ -345,6 +363,22 @@ footer{text-align:center;color:var(--on-bg-soft);font-size:12px;margin-top:24px;
       <button class="btn" id="paSend">Enviar estas medidas</button>
       <div class="info ok" id="paOk" hidden></div>
       <p class="note" style="color:var(--soft)">Este não é um canal de emergência. Em urgência, ligue <b>192</b> (SAMU) ou procure o pronto-atendimento.</p>
+    </section>
+
+    <section class="card">
+      <details id="lembPaD">
+        <summary>Lembrete do mapa no celular <small style="font-weight:500;color:var(--soft)">&nbsp;(manhã e noite)</small></summary>
+        <div class="sub">Dois avisos por dia durante 7 dias, a partir de hoje: um de manhã (antes do café e dos remédios) e um à noite (antes do jantar).</div>
+        <div class="grid2">
+          <div><label for="lpM">Manhã</label><input type="time" id="lpM" value="07:00" style="width:100%;font:16px var(--f-body);padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:var(--field);color:var(--ink)"></div>
+          <div><label for="lpN">Noite</label><input type="time" id="lpN" value="19:00" style="width:100%;font:16px var(--f-body);padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:var(--field);color:var(--ink)"></div>
+        </div>
+        <div class="grid2">
+          <a class="btn" id="lpGm" href="#" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none;font-size:15px">Google: manhã</a>
+          <a class="btn" id="lpGn" href="#" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none;font-size:15px">Google: noite</a>
+        </div>
+        <button class="btn" id="lpIcs" style="background:var(--field);border:1px solid var(--line);box-shadow:none">Adicionar os dois no calendário do iPhone</button>
+      </details>
     </section>
   </section>
 
@@ -626,6 +660,50 @@ $("paNovo").onclick = () => {
   P.ses = []; P.id = null; gravarHist(H); $("paOk").hidden = true; desenhaPA();
 };
 
+/* ---------------- lembretes na agenda do celular (nada é enviado: o alarme fica no aparelho do paciente) ---------------- */
+const icsTxt = (s) => String(s).replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
+const linkApp = (abaX) => location.origin + location.pathname + "?c=" + encodeURIComponent(cod) + (nome ? "&n=" + encodeURIComponent(nome) : "") + (abaX ? "&aba=" + abaX : "");
+const DIAS_ICS = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
+function proxDia(dow) { let d = hojeISO(); for (let i = 0; i < 7; i++) { if (new Date(d + "T12:00:00").getDay() === dow) return d; d = somaDias(d, 1); } return d; }
+function horario(dia, id, padrao) {
+  const [h, m] = ($(id).value || padrao).split(":"), d = dia.replace(/-/g, ""), t = Math.min(+h * 60 + +m + 10, 1439);
+  return { ini: d + "T" + h.padStart(2, "0") + m.padStart(2, "0") + "00", fim: d + "T" + String(Math.floor(t / 60)).padStart(2, "0") + String(t % 60).padStart(2, "0") + "00" };
+}
+const gLink = (x) => "https://calendar.google.com/calendar/render?action=TEMPLATE&text=" + encodeURIComponent(x.titulo) + "&details=" + encodeURIComponent(x.txt)
+  + "&dates=" + x.ini + "/" + x.fim + "&ctz=America/Sao_Paulo&recur=" + encodeURIComponent("RRULE:" + x.rrule);
+function baixaIcs(arq, evs) {
+  const st = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z";
+  const linhas = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Consultorio Dr Luis Felipe Jardim//Meu peso//PT"];
+  evs.forEach((x) => linhas.push("BEGIN:VEVENT", "UID:" + x.uid + "@consultorio", "DTSTAMP:" + st, "DTSTART;TZID=America/Sao_Paulo:" + x.ini, "DTEND;TZID=America/Sao_Paulo:" + x.fim,
+    "RRULE:" + x.rrule, "SUMMARY:" + icsTxt(x.titulo), "DESCRIPTION:" + icsTxt(x.txt), "BEGIN:VALARM", "TRIGGER:PT0M", "ACTION:DISPLAY", "DESCRIPTION:" + icsTxt(x.titulo), "END:VALARM", "END:VEVENT"));
+  linhas.push("END:VCALENDAR");
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([linhas.join("\r\n")], { type: "text/calendar" })); a.download = arq;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+// peso: 1 aviso por semana
+function evPeso() {
+  const dia = +(escolha.lDia ?? new Date().getDay());
+  return Object.assign(horario(proxDia(dia), "lHora", "07:00"), { uid: "peso-" + cod, rrule: "FREQ=WEEKLY;BYDAY=" + DIAS_ICS[dia],
+    titulo: "Meu peso: hora de anotar", txt: "Pese-se em jejum, ao acordar, depois de ir ao banheiro, e anote no seu link (leva 1 minuto): " + linkApp() });
+}
+function atualizaLembPeso() { $("lGoogle").href = gLink(evPeso()); H.lemb = { dia: escolha.lDia, hora: $("lHora").value }; gravarHist(H); }
+grupo("lDia", false, atualizaLembPeso);
+$("lHora").addEventListener("input", atualizaLembPeso);
+const okLemb = () => { $("lOk").textContent = "Pronto. Confira na agenda do celular se o aviso apareceu."; };
+$("lGoogle").addEventListener("click", okLemb);
+$("lIcs").onclick = () => { baixaIcs("lembrete-meu-peso.ics", [evPeso()]); okLemb(); };
+$("irLemb").onclick = () => { $("lembPesoD").open = true; $("lembPeso").scrollIntoView({ behavior: "smooth", block: "start" }); };
+// pressão: manhã e noite por 7 dias, a partir de hoje
+function evPA(per) {
+  const m = per === "m";
+  return Object.assign(horario(hojeISO(), m ? "lpM" : "lpN", m ? "07:00" : "19:00"), { uid: "pa-" + per + "-" + cod + "-" + hojeISO(), rrule: "FREQ=DAILY;COUNT=7",
+    titulo: "Pressão: medir agora (" + (m ? "manhã" : "noite") + ")",
+    txt: (m ? "Antes do café da manhã e antes dos remédios." : "Antes do jantar.") + " Sentado 5 minutos, 3 medidas com 1 minuto entre elas. Anote em: " + linkApp("pa") });
+}
+const atualizaLembPA = () => { $("lpGm").href = gLink(evPA("m")); $("lpGn").href = gLink(evPA("n")); };
+["lpM", "lpN"].forEach((id) => $(id).addEventListener("input", atualizaLembPA));
+$("lpIcs").onclick = () => baixaIcs("lembrete-mapa-pressao.ics", [evPA("m"), evPA("n")]);
+
 /* ---------------- início ---------------- */
 if (!/^[A-Za-z0-9]{6,16}$/.test(cod)) {
   $("tabs").hidden = true; $("t-peso").hidden = true; $("t-pa").hidden = true; $("err").style.display = "block";
@@ -636,6 +714,13 @@ if (!/^[A-Za-z0-9]{6,16}$/.test(cod)) {
   if (tratIni) define("trat", tratIni);
   mostraTrat(); desenha();
   if (!H.pa.ses.length && !H.pa.ant.length) $("paComo").open = true;
+  // lembrete: dia e hora escolhidos antes, ou o dia da semana da última pesagem
+  const ultReg = H.regs.slice().sort((a, b) => a.d < b.d ? -1 : 1).pop();
+  define("lDia", H.lemb && H.lemb.dia != null ? H.lemb.dia : String(new Date((ultReg ? ultReg.d : hojeISO()) + "T12:00:00").getDay()));
+  if (H.lemb && H.lemb.hora) $("lHora").value = H.lemb.hora;
+  $("lGoogle").href = gLink(evPeso()); atualizaLembPA();
+  if (ultReg) { const dd = Math.round((Date.parse(hojeISO()) - Date.parse(ultReg.d)) / 864e5);
+    if (dd >= 7) { $("atraso").hidden = false; $("atraso").innerHTML = `<b>Já faz ${dd} dias</b> do último registro (${dBR(ultReg.d)}). Que bom que você voltou: anote o peso de hoje.`; } }
   limpaPA(); desenhaPA();
   let abaIni = Q.get("aba") === "pa" ? "pa" : "peso";
   try { if (!Q.get("aba") && localStorage.getItem(KEY + ":aba") === "pa") abaIni = "pa"; } catch (e) {}
