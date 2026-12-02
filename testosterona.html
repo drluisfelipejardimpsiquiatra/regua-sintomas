@@ -1,0 +1,1230 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Minha testosterona</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Marcellus&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="marca/marca.css?v=2">
+<link rel="icon" href="marca/simbolo.svg" type="image/svg+xml">
+<meta name="theme-color" content="#656635">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Testosterona">
+<link rel="apple-touch-icon" href="consultorio/logo-vertical-offwhite.png">
+<!--
+  Minha testosterona · app pessoal (uso próprio) para acompanhar a reposição com Nebido
+  (undecilato de testosterona 1000 mg/4 mL IM, a cada 10–14 semanas).
+  Abas: Painel (ciclo atual, próxima aplicação, janela do vale) · Janela do tempo (gráficos + linha do tempo com fotos)
+        · Registrar (aplicação, exame com leitura da foto/PDF, como estou) · Guia (Nebido, monitoramento, ajustes, backup).
+  TODOS os dados ficam só neste aparelho: localStorage (registros) + IndexedDB (fotos dos laudos).
+  Este repositório é público: nunca colocar dados pessoais no código. Histórico antigo entra por "Colar dados" ou backup.
+  ?demo=1 → dados fictícios, nada é gravado.
+-->
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-body);-webkit-font-smoothing:antialiased}
+.wrap{max-width:620px;margin:0 auto;padding-block:6px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2,h3{font-family:var(--f-display);font-weight:500;margin:0;text-wrap:balance}
+header h1{font-size:28px;line-height:1.15;color:var(--on-bg)}
+header p{margin:6px 0 0;color:var(--on-bg-soft);line-height:1.45;font-size:15px}
+nav.tabs{position:sticky;top:0;z-index:5;background:var(--bg);display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:10px 0}
+nav.tabs button{font:700 13.5px var(--f-body);min-height:44px;border-radius:999px;border:0;background:rgba(242,241,240,.16);color:var(--on-bg);cursor:pointer;padding:6px 4px}
+nav.tabs button[aria-selected="true"]{background:var(--accent);color:var(--on-accent)}
+.card{background:var(--card);border-radius:18px;padding:16px;margin:12px 0;box-shadow:var(--shadow-card)}
+.card h2{font-size:20px;margin-bottom:6px;color:var(--ink)}
+.card h3{font:800 15px var(--f-body);margin:16px 0 4px;color:var(--brand)}
+.sub{font-size:14px;color:var(--soft);line-height:1.5;margin:0}
+.info{background:var(--brand-soft);border-radius:12px;padding:12px 14px;font-size:14.5px;line-height:1.5;margin-top:10px}
+.alert{background:var(--alert-bg);border:1px solid var(--alert-line);color:var(--alert-ink);border-radius:12px;padding:12px 14px;font-size:15px;line-height:1.5;margin-top:10px}
+.atencao{background:#FBEFD9;color:#6B4A0E;border-radius:12px;padding:12px 14px;font-size:15px;line-height:1.5;margin-top:10px}
+.okbox{background:#E3EBE5;color:var(--ok);border-radius:12px;padding:12px 14px;font-size:15px;line-height:1.5;margin-top:10px}
+label.f{display:block;font-size:14px;font-weight:700;color:var(--soft);margin:12px 0 5px}
+input[type=text],input[type=number],input[type=date],select,textarea{width:100%;font:16px var(--f-body);padding:11px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--field);color:var(--ink)}
+textarea{min-height:74px;resize:vertical}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.opts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.opts button,.chip{font:600 14.5px var(--f-body);min-height:44px;border-radius:999px;border:1.5px solid var(--line);background:var(--field);color:var(--ink);padding:8px 14px;cursor:pointer}
+.opts button.on,.chip.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:800}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none}
+.chips .chip{min-height:38px;padding:6px 12px;font-size:13.5px;white-space:nowrap;flex:none}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.btn{display:block;width:100%;border:0;border-radius:999px;padding:16px;font:800 17px var(--f-body);background:var(--accent);color:var(--on-accent);box-shadow:var(--shadow-card);cursor:pointer;margin-top:12px;text-align:center;text-decoration:none}
+.btn.sec{background:var(--field);border:1.5px solid var(--line);box-shadow:none;font-size:15px;padding:13px;color:var(--ink)}
+.btn.min{display:inline-block;width:auto;padding:8px 14px;font-size:13.5px;margin:0}
+.drop{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.drop label{position:relative;display:grid;place-items:center;gap:4px;min-height:90px;border:2px dashed var(--line);border-radius:14px;background:var(--field);font-weight:800;font-size:15px;cursor:pointer;text-align:center;padding:10px}
+.drop label small{font-weight:500;color:var(--soft);font-size:12.5px}
+.drop input{position:absolute;opacity:0;width:1px;height:1px}
+.prev{margin-top:10px;font-size:14px;color:var(--soft);line-height:1.45}
+.prev img{max-width:100%;max-height:340px;border-radius:10px;display:block;margin-top:6px}
+.pill{display:inline-block;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:800;white-space:nowrap}
+.f-vale{background:#E3EBE5;color:var(--ok)}
+.f-meio{background:#EFE9DA;color:#5C4E2E}
+.f-pico{background:var(--alert-bg);color:var(--bad-text)}
+.f-basal{background:#ECEAE4;color:var(--soft)}
+.p-ok{background:#E3EBE5;color:var(--ok)}
+.p-at{background:#FBEFD9;color:#6B4A0E}
+.p-mal{background:var(--alert-bg);color:var(--bad-text)}
+/* ciclo */
+.ciclo-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.ciclo-dia{font:800 40px/1 var(--f-body);font-variant-numeric:tabular-nums;color:var(--ink)}
+.ciclo-dia small{display:inline-block;margin-top:4px;font-size:15px;font-weight:700;color:var(--soft)}
+.barra{position:relative;height:18px;border-radius:999px;background:var(--track);margin:14px 0 6px;overflow:hidden;display:flex}
+.barra span{height:100%}
+.barra .agora{position:absolute;top:-2px;bottom:-2px;width:4px;border-radius:2px;background:var(--ink);box-shadow:0 0 0 2px var(--card)}
+.barra-leg{display:flex;justify-content:space-between;font-size:12px;color:var(--soft)}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.kpi{background:var(--brand-soft);border-radius:12px;padding:10px 12px}
+.kpi span{display:block;font-size:12.5px;color:var(--soft);font-weight:700}
+.kpi b{display:block;font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;margin:2px 0}
+.kpi small{font-size:12px;color:var(--soft)}
+/* gráficos */
+svg{width:100%;height:auto;display:block}
+svg text{fill:var(--soft);font:11px var(--f-body)}
+.graf{position:relative}
+.dica{margin-top:8px;background:var(--brand-soft);border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.45;min-height:20px}
+.leg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--soft);margin-top:6px}
+.leg i{display:inline-block;vertical-align:-1px;margin-right:4px}
+.mini{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mini div{background:var(--brand-soft);border-radius:12px;padding:8px 10px}
+.mini b{font-size:13px}
+/* linha do tempo */
+.tl{list-style:none;margin:8px 0 0;padding:0}
+.tl li{position:relative;padding:10px 0 12px 28px;border-left:2px solid var(--line);margin-left:9px}
+.tl li::before{content:"";position:absolute;left:-9px;top:13px;width:16px;height:16px;border-radius:50%;background:var(--card);border:3px solid var(--brand)}
+.tl li.inj::before{background:var(--accent);border-color:var(--accent)}
+.tl li.sint::before{border-color:var(--oliva-dourado)}
+.tl li.ano{border-left-color:transparent;padding:14px 0 4px 0;margin-left:0}
+.tl li.ano::before{display:none}
+.tl li.ano b{font:500 20px var(--f-display);color:var(--brand)}
+.tl .dt{font-size:12.5px;font-weight:800;color:var(--soft);text-transform:uppercase;letter-spacing:.04em}
+.tl .tt{font-weight:800;font-size:16px;margin:2px 0}
+.tl .vv{font-size:14px;line-height:1.5;color:var(--ink)}
+.tl .vv span{white-space:nowrap;margin-right:10px}
+.tl img.th{width:72px;height:72px;object-fit:cover;border-radius:10px;float:right;margin-left:10px;cursor:zoom-in;border:1px solid var(--line)}
+.tl .acoes{margin-top:6px;display:flex;gap:6px;clear:both}
+.tl .acoes button{font:700 12.5px var(--f-body);border:1px solid var(--line);background:var(--field);border-radius:999px;padding:5px 11px;cursor:pointer;color:var(--soft)}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums;margin-top:8px}
+th,td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--soft);font-weight:700;font-size:12px}
+.vals{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px}
+.vals label{display:block;font-size:13px;font-weight:700;color:var(--soft)}
+.vals .uni{display:flex;gap:6px}
+.vals .uni input{flex:1;min-width:0}
+.vals .uni select{width:auto;flex:none;padding:11px 6px;font-size:13px}
+.vals .uni em{align-self:center;font-style:normal;font-size:13px;color:var(--soft);white-space:nowrap}
+.slider{margin-top:12px}
+.slider .top{display:flex;justify-content:space-between;font-weight:700;font-size:15px}
+.slider input{width:100%;accent-color:var(--accent);height:32px}
+.slider .ext{display:flex;justify-content:space-between;font-size:12px;color:var(--soft)}
+/* guia */
+details.cap{background:var(--card);border-radius:16px;margin:10px 0;box-shadow:var(--shadow-card)}
+details.cap summary{cursor:pointer;padding:16px;font:500 18px/1.3 var(--f-display);list-style:none;display:flex;gap:10px;align-items:baseline}
+details.cap summary::-webkit-details-marker{display:none}
+details.cap summary span{font:800 13px var(--f-body);color:var(--brand);min-width:22px}
+details.cap .txt{padding:0 16px 16px;font-size:15.5px;line-height:1.6}
+details.cap .txt p{margin:8px 0}
+details.cap .txt h4{font:800 15px var(--f-body);margin:14px 0 4px;color:var(--brand)}
+details.cap .txt ul{margin:6px 0;padding-left:20px;display:grid;gap:4px}
+.refs{font-size:13px;color:var(--soft)}
+.modal{position:fixed;inset:0;background:rgba(43,42,34,.82);display:grid;place-items:center;padding:12px;z-index:20}
+.modal img{max-width:100%;max-height:86vh;border-radius:12px;background:#fff}
+.modal .fechar{position:fixed;top:12px;right:12px;font:800 15px var(--f-body);background:var(--card);border:0;border-radius:999px;padding:10px 16px}
+.note{font-size:13px;color:var(--on-bg-soft);line-height:1.45;margin-top:14px;text-align:center}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--card);padding:12px 18px;border-radius:999px;font-weight:700;font-size:14.5px;z-index:30;box-shadow:var(--shadow-card)}
+footer{text-align:center;color:var(--on-bg-soft);font-size:12px;margin-top:24px;line-height:1.5}
+</style>
+</head>
+<body>
+<div class="marca-faixa"><svg class="simbolo" viewBox="0 0 110 155" aria-hidden="true"><path d="M0 0H108V42L97 62 75 77 103 93 110 112V155H3V113L13 93 35 77 8 62 0 42Z"/></svg><p class="nome">Dr. Luis Felipe Jardim</p><div class="cargo">Uso pessoal</div></div>
+<div class="wrap">
+  <header>
+    <h1>Minha testosterona</h1>
+    <p>Nebido trimestral: ciclo atual, exames de vale e a evolução ao longo do tempo.</p>
+  </header>
+  <div class="alert" id="demoAviso" hidden style="margin-top:12px"><b>Demonstração</b> com dados fictícios. Nada é gravado. <a href="testosterona.html" style="color:inherit;font-weight:800">Abrir o app de verdade</a></div>
+
+  <nav class="tabs" role="tablist" id="tabs">
+    <button role="tab" data-t="painel" aria-selected="true">Painel</button>
+    <button role="tab" data-t="tempo">Janela do tempo</button>
+    <button role="tab" data-t="reg">Registrar</button>
+    <button role="tab" data-t="guia">Guia</button>
+  </nav>
+
+  <!-- ================= PAINEL ================= -->
+  <section id="t-painel">
+    <div class="card" id="vazio" hidden>
+      <h2>Vamos começar</h2>
+      <p class="sub">Registre a última aplicação do Nebido para o app calcular o ciclo. O histórico antigo (fotos dos exames) entra pela aba <b>Registrar</b> ou pelo botão <b>Colar dados</b> no fim do Guia.</p>
+      <button class="btn" data-ir="reg-inj">Registrar uma aplicação</button>
+      <a class="btn sec" href="?demo=1">Ver com dados de demonstração</a>
+    </div>
+
+    <div class="card" id="cardCiclo" hidden>
+      <div class="ciclo-top">
+        <div><div class="sub" id="cicloTit">Ciclo atual</div><div class="ciclo-dia" id="cicloDia"></div></div>
+        <div style="text-align:right"><div class="sub">Próxima aplicação</div><div style="font-weight:800;font-size:19px" id="proxData"></div><div class="sub" id="proxFalta"></div></div>
+      </div>
+      <div class="barra" id="barra" aria-hidden="true"></div>
+      <div class="barra-leg" id="barraLeg"></div>
+      <div id="cicloAviso"></div>
+      <div class="info" id="cicloInfo"></div>
+      <div class="g2" style="margin-top:4px">
+        <button class="btn sec" data-ir="reg-inj">+ Aplicação</button>
+        <button class="btn sec" data-ir="reg-ex">+ Exame</button>
+      </div>
+      <button class="btn sec" id="ics">📅 Lembretes na agenda (aplicação e coleta)</button>
+    </div>
+
+    <div class="card" id="cardUlt" hidden>
+      <h2>Últimos resultados</h2>
+      <div class="kpis" id="kpis"></div>
+      <div id="alertas"></div>
+    </div>
+
+    <div class="card" id="cardMiniGraf" hidden>
+      <h2>Testosterona total</h2>
+      <p class="sub">Últimos 2 anos. Barras âmbar = aplicações. Toque num ponto para ver o detalhe.</p>
+      <div class="graf" id="grafMini"></div>
+      <div class="dica" id="dicaMini" hidden></div>
+      <button class="btn sec" data-ir="tempo">Abrir a janela do tempo</button>
+    </div>
+
+    <div class="card" id="cardVales" hidden>
+      <h2>Vales por ciclo</h2>
+      <p class="sub">Testosterona total colhida no fim do ciclo, comparada com o alvo do vale (<span id="alvoTxt"></span>).</p>
+      <table id="tabVales"></table>
+    </div>
+  </section>
+
+  <!-- ================= JANELA DO TEMPO ================= -->
+  <section id="t-tempo" hidden>
+    <div class="card">
+      <h2>Janela do tempo</h2>
+      <div class="chips" id="chMarc" role="group" aria-label="Exame no gráfico"></div>
+      <div class="chips" id="chPer" role="group" aria-label="Período">
+        <button class="chip" data-p="12">1 ano</button><button class="chip on" data-p="24">2 anos</button><button class="chip" data-p="60">5 anos</button><button class="chip" data-p="0">Tudo</button>
+      </div>
+      <div class="graf" id="grafTempo"></div>
+      <div class="leg" id="legTempo"></div>
+      <div class="dica" id="dicaTempo">Toque num ponto para ver data, valor e em que dia do ciclo foi colhido.</div>
+    </div>
+
+    <div class="card" id="cardSobre" hidden>
+      <h2>Meu perfil no ciclo</h2>
+      <p class="sub">Todos os exames de testosterona total sobrepostos pelo <b>dia após a aplicação</b>. É a sua curva farmacocinética individual com o Nebido: mostra o pico, a queda e onde o vale costuma cair.</p>
+      <div class="graf" id="grafSobre"></div>
+      <div class="dica" id="dicaSobre">Pontos mais escuros são os exames mais recentes.</div>
+    </div>
+
+    <div class="card" id="cardBem" hidden>
+      <h2>Como estou, ao longo do tempo</h2>
+      <p class="sub">Autoavaliação de 0 a 10, com as aplicações marcadas. Ajuda a ver se os sintomas acompanham o fim do ciclo.</p>
+      <div class="mini" id="miniBem"></div>
+    </div>
+
+    <div class="card">
+      <h2>Linha do tempo</h2>
+      <p class="sub">Aplicações, exames (com a foto do laudo) e registros de como estava, do mais novo ao mais antigo.</p>
+      <div class="chips" id="chTl" style="margin-top:8px">
+        <button class="chip on" data-f="tudo">Tudo</button><button class="chip" data-f="inj">Aplicações</button><button class="chip" data-f="ex">Exames</button><button class="chip" data-f="sint">Como estou</button>
+      </div>
+      <ul class="tl" id="tl"></ul>
+    </div>
+  </section>
+
+  <!-- ================= REGISTRAR ================= -->
+  <section id="t-reg" hidden>
+    <div class="card">
+      <div class="opts" id="tipoReg" style="margin-top:0">
+        <button data-v="inj" class="on">💉 Aplicação</button><button data-v="ex">🧪 Exame</button><button data-v="sint">🙂 Como estou</button>
+      </div>
+    </div>
+
+    <!-- aplicação -->
+    <div class="card" id="fInj">
+      <h2 id="fInjTit">Aplicação de Nebido</h2>
+      <p class="sub">Undecilato de testosterona 1000 mg / 4 mL, intramuscular profundo.</p>
+      <label class="f" for="iData">Data da aplicação</label>
+      <input type="date" id="iData">
+      <label class="f">Local</label>
+      <div class="opts" id="iLado"><button data-v="GD">Glúteo direito</button><button data-v="GE">Glúteo esquerdo</button><button data-v="out">Outro</button></div>
+      <div class="sub" id="iLadoSug" style="margin-top:6px"></div>
+      <div class="g2">
+        <div><label class="f" for="iLote">Lote (opcional)</label><input type="text" id="iLote" autocomplete="off"></div>
+        <div><label class="f" for="iOnde">Onde / quem aplicou</label><input type="text" id="iOnde" list="ondeLista" autocomplete="off"><datalist id="ondeLista"></datalist></div>
+      </div>
+      <label class="f">Como foi (pode marcar mais de um)</label>
+      <div class="opts" id="iReac">
+        <button data-v="nada">Sem intercorrência</button><button data-v="dor">Dor local</button><button data-v="hemat">Hematoma</button>
+        <button data-v="tosse">Tosse / falta de ar (POME?)</button><button data-v="alerg">Urticária / reação alérgica</button><button data-v="tontura">Tontura / mal-estar</button>
+      </div>
+      <label class="f" for="iObs">Observações</label>
+      <textarea id="iObs" placeholder="Ex.: aplicado lentamente em 3 min; dor leve por 2 dias"></textarea>
+      <button class="btn" id="salvaInj">Salvar aplicação</button>
+      <button class="btn sec" id="cancInj" hidden>Cancelar edição</button>
+    </div>
+
+    <!-- exame -->
+    <div class="card" id="fEx" hidden>
+      <h2 id="fExTit">Resultado de exame</h2>
+      <p class="sub">Anexe a foto ou o PDF do laudo: o app tenta ler os números sozinho (a leitura acontece no próprio celular). Depois é só conferir.</p>
+      <div class="drop">
+        <label>📷 Foto do laudo<small>câmera ou galeria</small><input type="file" id="eFoto" accept="image/*"></label>
+        <label>📄 PDF<small>do site do laboratório</small><input type="file" id="ePdf" accept="application/pdf"></label>
+      </div>
+      <div class="prev" id="ePrev"></div>
+      <div class="g2">
+        <div><label class="f" for="eData">Data da coleta</label><input type="date" id="eData"></div>
+        <div><label class="f" for="eLab">Laboratório</label><input type="text" id="eLab" list="labLista" autocomplete="off"><datalist id="labLista"></datalist></div>
+      </div>
+      <div class="sub" id="eFase" style="margin-top:8px"></div>
+      <h3>Valores</h3>
+      <div class="vals" id="eVals"></div>
+      <label class="f" for="eObs">Observações (outros exames, horário da coleta, jejum…)</label>
+      <textarea id="eObs" placeholder="Ex.: colhido às 8h; LDL 118; TGO/TGP normais"></textarea>
+      <button class="btn" id="salvaEx">Salvar exame</button>
+      <button class="btn sec" id="cancEx" hidden>Cancelar edição</button>
+    </div>
+
+    <!-- como estou -->
+    <div class="card" id="fSint" hidden>
+      <h2>Como estou</h2>
+      <p class="sub">Registro rápido, de 0 (péssimo) a 10 (ótimo). Vale fazer uma vez por semana ou quando notar mudança, principalmente nas semanas antes da aplicação.</p>
+      <label class="f" for="sData">Data</label>
+      <input type="date" id="sData">
+      <div id="sliders"></div>
+      <label class="f" for="sObs">Observações</label>
+      <textarea id="sObs" placeholder="Ex.: mais irritável, acordando às 4h, ereção matinal rara"></textarea>
+      <button class="btn" id="salvaSint">Salvar</button>
+    </div>
+  </section>
+
+  <!-- ================= GUIA ================= -->
+  <section id="t-guia" hidden>
+    <div id="guia"></div>
+
+    <div class="card">
+      <h2>Ajustes</h2>
+      <div class="g2">
+        <div><label class="f" for="cInt">Intervalo planejado (semanas)</label><input type="number" id="cInt" min="6" max="20" step="1" inputmode="numeric"></div>
+        <div><label class="f" for="cProx">Próxima aplicação marcada (opcional)</label><input type="date" id="cProx"></div>
+      </div>
+      <div class="g2">
+        <div><label class="f" for="cAlvoMin">Alvo do vale: mínimo (ng/dL)</label><input type="number" id="cAlvoMin" inputmode="numeric"></div>
+        <div><label class="f" for="cAlvoMax">Alvo do vale: máximo (ng/dL)</label><input type="number" id="cAlvoMax" inputmode="numeric"></div>
+      </div>
+      <label class="f" style="display:flex;gap:10px;align-items:center;font-weight:600;color:var(--ink)"><input type="checkbox" id="cAtaque" style="width:22px;height:22px"> 2ª aplicação 6 semanas após a 1ª (dose de ataque)</label>
+      <h3>Faixas de referência</h3>
+      <p class="sub">Use as do seu laboratório, se forem diferentes. Mudam a faixa sombreada dos gráficos.</p>
+      <table id="tabRef"></table>
+      <button class="btn" id="salvaCfg">Salvar ajustes</button>
+    </div>
+
+    <div class="card">
+      <h2>Backup e histórico</h2>
+      <p class="sub">Tudo fica só neste aparelho. Se apagar os dados do navegador ou trocar de celular, perde. <b>Faça backup depois de cada exame.</b> No iPhone, o app salvo na tela inicial tem memória separada do Safari: use sempre o mesmo.</p>
+      <button class="btn" id="exportar">⬇ Baixar backup (com as fotos)</button>
+      <div class="g2">
+        <label class="btn sec" style="cursor:pointer">⬆ Restaurar backup<input type="file" id="importar" accept="application/json,.json" hidden></label>
+        <button class="btn sec" id="abrirColar">📋 Colar dados</button>
+      </div>
+      <div id="colarBox" hidden>
+        <label class="f" for="colar">Cole aqui o texto de dados (por exemplo, o histórico que o Claude montou a partir das fotos dos exames antigos)</label>
+        <textarea id="colar" style="min-height:140px;font-family:ui-monospace,Menlo,monospace;font-size:13px" placeholder='{"inj":[{"d":"2024-03-12","lado":"GD"}],"ex":[{"d":"2024-06-01","lab":"…","v":{"tt":412,"ht":47.2}}]}'></textarea>
+        <button class="btn" id="colarOk">Juntar ao histórico</button>
+      </div>
+      <div class="prev" id="backupMsg"></div>
+      <button class="btn sec" id="apagar" style="color:var(--bad-text);margin-top:20px">Apagar todos os dados deste aparelho</button>
+    </div>
+  </section>
+
+  <footer>App de uso pessoal. Os dados não saem deste aparelho.<br>Dr. Luis Felipe Jardim</footer>
+</div>
+
+<div class="modal" id="modal" hidden><button class="fechar" id="fechaModal">Fechar ✕</button><img id="modalImg" alt="Laudo"></div>
+
+<script>
+/* ================= configuração e utilidades ================= */
+const PDFJS = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
+const OCR = { js: "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js", worker: "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js",
+  core: "https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1", lang: "https://cdn.jsdelivr.net/npm/@tesseract.js-data/por@1.0.0/4.0.0_best_int" };
+const KEY = "testo:v1";
+const $ = (id) => document.getElementById(id);
+const Q = new URLSearchParams(location.search);
+const DEMO = Q.get("demo") === "1";
+const pad = (n) => String(n).padStart(2, "0");
+const iso = (dt) => dt.getFullYear() + "-" + pad(dt.getMonth() + 1) + "-" + pad(dt.getDate());
+const hoje = iso(new Date());
+const ms = (s) => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
+const difDias = (a, b) => Math.round((ms(b) - ms(a)) / 864e5);
+const somaDias = (s, n) => { const d = new Date(ms(s) + n * 864e5); return d.getUTCFullYear() + "-" + pad(d.getUTCMonth() + 1) + "-" + pad(d.getUTCDate()); };
+const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+const br = (s) => s ? s.slice(8, 10) + "/" + s.slice(5, 7) + "/" + s.slice(0, 4) : "—";
+const brCurta = (s) => s ? s.slice(8, 10) + "/" + s.slice(5, 7) : "—";
+const brMes = (s) => MESES[+s.slice(5, 7) - 1] + "/" + s.slice(2, 4);
+const DIAS_SEM = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+const diaSem = (s) => DIAS_SEM[new Date(ms(s)).getUTCDay()];
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const num = (v, dec) => v == null || v === "" ? "—" : Number(v).toLocaleString("pt-BR", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const semanas = (dias) => (dias / 7).toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+function toast(t) { const d = document.createElement("div"); d.className = "toast"; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2600); }
+
+/* ---------- exames acompanhados ----------
+   un = unidade de armazenamento; alt = unidades alternativas aceitas na digitação/leitura (fator para converter à unidade base).
+   Referências padrão: testosterona total harmonizada (Travison 2017, 264–916 ng/dL, homens 19–39 a); as demais são faixas usuais de laboratório
+   brasileiro, editáveis nos Ajustes. Hematócrito: limite de 54% (Endocrine Society 2018) para suspender/ajustar. */
+const MK = {
+  tt:   { n: "Testosterona total", c: "Testo total", un: "ng/dL", dec: 0, ref: [264, 916], alt: { "nmol/L": 28.84 }, lim: [5, 3500] },
+  tl:   { n: "Testosterona livre", c: "Testo livre", un: "ng/dL", dec: 2, ref: [6.5, 25], alt: { "pg/mL": 0.1, "pmol/L": 0.02884, "nmol/L": 28.84 }, lim: [0.1, 200] },
+  e2:   { n: "Estradiol", c: "Estradiol", un: "pg/mL", dec: 0, ref: [10, 40], alt: { "pmol/L": 1 / 3.671 }, lim: [1, 800] },
+  shbg: { n: "SHBG", c: "SHBG", un: "nmol/L", dec: 1, ref: [18, 54], lim: [1, 300] },
+  ht:   { n: "Hematócrito", c: "Hematócrito", un: "%", dec: 1, ref: [40, 50], max: 54, lim: [20, 75] },
+  hb:   { n: "Hemoglobina", c: "Hemoglobina", un: "g/dL", dec: 1, ref: [13.5, 17.5], lim: [6, 25] },
+  psa:  { n: "PSA total", c: "PSA", un: "ng/mL", dec: 2, ref: [0, 4], lim: [0, 200] },
+  lh:   { n: "LH", c: "LH", un: "mUI/mL", dec: 1, ref: [1.7, 8.6], lim: [0, 200] },
+  fsh:  { n: "FSH", c: "FSH", un: "mUI/mL", dec: 1, ref: [1.5, 12.4], lim: [0, 200] },
+};
+const ORDEM = ["tt", "tl", "e2", "shbg", "ht", "hb", "psa", "lh", "fsh"];
+const SINT = [["libido", "Libido / desejo"], ["energia", "Energia / disposição"], ["humor", "Humor"], ["sono", "Sono"], ["ereção", "Função erétil"]];
+const LADO = { GD: "glúteo direito", GE: "glúteo esquerdo", out: "outro local" };
+const REAC = { nada: "sem intercorrência", dor: "dor local", hemat: "hematoma", tosse: "tosse/falta de ar", alerg: "reação alérgica", tontura: "tontura/mal-estar" };
+
+/* ---------- dados ---------- */
+function carregar() { try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { return {}; } }
+function gravar() { if (DEMO) return; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { alert("Não consegui gravar (memória do navegador cheia?). Baixe um backup."); } }
+function normalizar(s) {
+  s.cfg = Object.assign({ intervalo: 12, ataque: true, alvo: [350, 650], prox: "" }, s.cfg || {});
+  s.cfg.ref = Object.assign({}, ...ORDEM.map((k) => ({ [k]: MK[k].ref })), s.cfg.ref || {});
+  s.inj = s.inj || []; s.ex = s.ex || []; s.sint = s.sint || [];
+  return s;
+}
+let S = normalizar(DEMO ? demo() : carregar());
+if (!DEMO && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+// fotos dos laudos: IndexedDB (cabe muito mais que o localStorage)
+const fotos = {
+  db: null,
+  abrir() { return this.db || (this.db = new Promise((ok, erro) => { const r = indexedDB.open("testosterona", 1); r.onupgradeneeded = () => r.result.createObjectStore("fotos"); r.onsuccess = () => ok(r.result); r.onerror = () => erro(r.error); })); },
+  async op(modo, fn) { const db = await this.abrir(); return new Promise((ok, erro) => { const tx = db.transaction("fotos", modo); const r = fn(tx.objectStore("fotos")); tx.oncomplete = () => ok(r && r.result); tx.onerror = () => erro(tx.error); }); },
+  get(id) { return DEMO ? Promise.resolve(null) : this.op("readonly", (st) => st.get(id)); },
+  put(id, v) { return DEMO ? Promise.resolve() : this.op("readwrite", (st) => st.put(v, id)); },
+  del(id) { return DEMO ? Promise.resolve() : this.op("readwrite", (st) => st.delete(id)); },
+  limpar() { return this.op("readwrite", (st) => st.clear()); },
+};
+
+const injOrd = () => S.inj.slice().sort((a, b) => a.d < b.d ? -1 : 1);
+const exOrd = () => S.ex.slice().sort((a, b) => a.d < b.d ? -1 : 1);
+const sintOrd = () => S.sint.slice().sort((a, b) => a.d < b.d ? -1 : 1);
+
+// intervalo previsto depois da aplicação de índice k (0 = primeira registrada)
+function intervaloApos(k) { return (k === 0 && S.cfg.ataque && S.inj.length === 1 ? 6 : S.cfg.intervalo) * 7; }
+function proximaPrevista() {
+  const inj = injOrd(); if (!inj.length) return null;
+  const u = inj[inj.length - 1];
+  if (S.cfg.prox && S.cfg.prox > u.d) return { d: S.cfg.prox, marcada: true };
+  return { d: somaDias(u.d, intervaloApos(inj.length - 1)), marcada: false };
+}
+
+/* fase do ciclo em que caiu uma data (para classificar o exame)
+   pico/platô alto: até 21 dias após a aplicação (Tmax do Nebido ~1–2 semanas)
+   vale: nos últimos 14 dias antes da aplicação seguinte (ou ≥ 85% do intervalo, ou atrasado)
+   meio: o resto */
+function fase(d) {
+  const inj = injOrd(); let k = -1;
+  inj.forEach((x, i) => { if (x.d <= d) k = i; });
+  if (k < 0) return { f: "basal", rot: inj.length ? "antes do Nebido" : "sem aplicação registrada" };
+  const a = inj[k], dias = difDias(a.d, d);
+  const seg = inj[k + 1] ? inj[k + 1].d : (k === inj.length - 1 ? proximaPrevista().d : somaDias(a.d, intervaloApos(k)));
+  const tot = Math.max(1, difDias(a.d, seg)), falta = difDias(d, seg);
+  let f = dias <= 21 ? "pico" : (falta <= 14 || dias / tot >= 0.85) ? "vale" : "meio";
+  if (dias <= 21 && tot <= 35) f = "pico";
+  const rot = { pico: "pico/platô alto", meio: "meio do ciclo", vale: "vale" }[f];
+  return { f, rot, n: k + 1, dias, tot, falta, inj: a, seg, final: !inj[k + 1] };
+}
+const FASE_COR = { vale: "var(--verde-floresta)", meio: "var(--oliva-dourado)", pico: "var(--terracota)", basal: "#9A968A" };
+
+function statusVal(k, v, ex) {
+  if (v == null) return null;
+  const r = S.cfg.ref[k], m = MK[k];
+  if (k === "ht") return v >= 54 ? ["mal", "≥ 54%"] : v >= 52 ? ["at", "52–54%"] : v > r[1] ? ["at", "acima da ref."] : v < r[0] ? ["at", "abaixo da ref."] : ["ok", "normal"];
+  if (k === "psa") {
+    const ant = S.ex.filter((x) => x.v.psa != null && x.d < ex.d && difDias(x.d, ex.d) <= 400 && difDias(x.d, ex.d) >= 150).sort((a, b) => a.d < b.d ? -1 : 1)[0];
+    if (v > r[1]) return ["mal", "acima de " + num(r[1], 1)];
+    if (ant && v - ant.v.psa > 1.4) return ["mal", "subiu > 1,4 em 1 ano"];
+    return ["ok", "normal"];
+  }
+  if (k === "tt" && ex) { const fz = fase(ex.d); if (fz.f === "vale") return v < S.cfg.alvo[0] ? ["at", "vale baixo"] : v > S.cfg.alvo[1] ? ["at", "vale alto"] : ["ok", "vale no alvo"]; }
+  if (k === "lh" || k === "fsh") return null; // suprimidos na reposição: esperado
+  return v > r[1] ? ["at", "acima da ref."] : v < r[0] ? ["at", "abaixo da ref."] : ["ok", "na faixa"];
+}
+
+/* ================= abas ================= */
+function aba(t) {
+  document.querySelectorAll("#tabs button").forEach((b) => b.setAttribute("aria-selected", b.dataset.t === t));
+  ["painel", "tempo", "reg", "guia"].forEach((x) => $("t-" + x).hidden = x !== t);
+  if (t === "painel") renderPainel();
+  if (t === "tempo") renderTempo();
+  if (t === "guia") { if (!$("guia").innerHTML) $("guia").innerHTML = GUIA; renderCfg(); }
+  scrollTo(0, 0);
+}
+$("tabs").onclick = (e) => { const b = e.target.closest("button"); if (b) aba(b.dataset.t); };
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-ir]"); if (!b) return;
+  const v = b.dataset.ir;
+  if (v.startsWith("reg-")) { aba("reg"); tipoReg(v.slice(4)); } else aba(v);
+});
+
+/* ---------- botões de escolha ---------- */
+const escolha = {};
+function grupo(id, multi, aoMudar) {
+  const box = $(id); escolha[id] = multi ? [] : null;
+  box.addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    const v = b.dataset.v;
+    if (!multi) escolha[id] = escolha[id] === v ? null : v;
+    else {
+      let s = new Set(escolha[id]);
+      if (v === "nada") s = s.has("nada") ? new Set() : new Set(["nada"]);
+      else { s.delete("nada"); s.has(v) ? s.delete(v) : s.add(v); }
+      escolha[id] = [...s];
+    }
+    marcar(id);
+    aoMudar && aoMudar();
+  });
+}
+function marcar(id) { const v = escolha[id]; $(id).querySelectorAll("button").forEach((x) => x.classList.toggle("on", Array.isArray(v) ? v.includes(x.dataset.v) : v === x.dataset.v)); }
+function definir(id, v) { escolha[id] = v; marcar(id); }
+
+/* ================= PAINEL ================= */
+function renderPainel() {
+  const inj = injOrd(), temAlgo = inj.length || S.ex.length;
+  $("vazio").hidden = !!temAlgo;
+  $("cardCiclo").hidden = !inj.length;
+  if (inj.length) {
+    const u = inj[inj.length - 1], p = proximaPrevista();
+    const dias = difDias(u.d, hoje), tot = Math.max(1, difDias(u.d, p.d)), falta = difDias(hoje, p.d);
+    $("cicloTit").textContent = `Desde a ${inj.length}ª aplicação (${brCurta(u.d)})`;
+    $("cicloDia").innerHTML = `dia ${dias}<br><small>semana ${Math.floor(dias / 7) + 1} de ${Math.round(tot / 7)}</small>`;
+    $("proxData").textContent = `${diaSem(p.d)}, ${br(p.d)}`;
+    $("proxFalta").textContent = falta > 0 ? `em ${falta} dia${falta > 1 ? "s" : ""}${p.marcada ? " · marcada" : ""}` : falta === 0 ? "hoje" : `atrasada ${-falta} dia${falta < -1 ? "s" : ""}`;
+    // barra: pico (0–21 d) · meio · janela do vale (últimos 14 d)
+    const larg = Math.max(tot, dias + 3), w = (n) => (Math.max(0, n) / larg * 100).toFixed(2) + "%";
+    const fimPico = Math.min(21, tot), iniVale = Math.max(fimPico, tot - 14);
+    $("barra").innerHTML = `<span style="width:${w(fimPico)};background:#E9C9B4"></span><span style="width:${w(iniVale - fimPico)};background:#E4DCC6"></span><span style="width:${w(tot - iniVale)};background:#BFD0C3"></span>`
+      + (larg > tot ? `<span style="width:${w(larg - tot)};background:var(--alert-line)"></span>` : "")
+      + `<i class="agora" style="left:calc(${w(Math.min(dias, larg))} - 2px)"></i>`;
+    $("barraLeg").innerHTML = `<span>pico/platô</span><span>meio</span><span>janela do vale</span>`;
+    const coleta0 = somaDias(p.d, -10), coleta1 = somaDias(p.d, -1);
+    const lado = u.lado === "GD" ? "GE" : u.lado === "GE" ? "GD" : null;
+    const intAnt = inj.length > 1 ? difDias(inj[inj.length - 2].d, u.d) : null;
+    let info = `<b>Coleta do vale:</b> entre ${brCurta(coleta0)} e ${brCurta(coleta1)} (até 10 dias antes da aplicação), de manhã. Peça testosterona total, hemograma`
+      + (precisaPSA() ? ", <b>PSA</b>" : "") + " e, se quiser, estradiol e SHBG.";
+    if (lado) info += `<br><b>Próximo lado:</b> ${LADO[lado]} (a última foi no ${LADO[u.lado]}).`;
+    if (intAnt) info += `<br>Intervalo da última para a penúltima: <b>${semanas(intAnt)} semanas</b>.`;
+    $("cicloInfo").innerHTML = info;
+    let av = "";
+    if (falta < 0) av = `<div class="alert"><b>Aplicação atrasada ${-falta} dia${falta < -1 ? "s" : ""}.</b> O bulário recomenda não passar de 14 semanas entre as doses${-falta > 7 ? "; se já colheu o vale, é um bom dado sobre como o nível cai" : ""}.</div>`;
+    else if (falta <= 10) av = `<div class="atencao"><b>Você está na janela do vale.</b> Se ainda não colheu, este é o momento: o resultado mostra se o intervalo de ${Math.round(tot / 7)} semanas está certo.</div>`;
+    if (intAnt && inj.length > 2 && (intAnt < 70 || intAnt > 98)) av += `<div class="atencao">O último intervalo (${semanas(intAnt)} sem) ficou fora da faixa de 10–14 semanas do bulário.</div>`;
+    $("cicloAviso").innerHTML = av;
+  }
+
+  // últimos resultados
+  const ex = exOrd();
+  $("cardUlt").hidden = !ex.length;
+  if (ex.length) {
+    const ult = (k) => { for (let i = ex.length - 1; i >= 0; i--) if (ex[i].v[k] != null) return ex[i]; return null; };
+    $("kpis").innerHTML = ["tt", "ht", "psa", "e2"].map((k) => {
+      const e = ult(k); if (!e) return `<div class="kpi"><span>${MK[k].n}</span><b>—</b><small>sem registro</small></div>`;
+      const st = statusVal(k, e.v[k], e), fz = k === "tt" ? fase(e.d) : null;
+      return `<div class="kpi"><span>${MK[k].n}</span><b>${num(e.v[k], MK[k].dec)} <small>${MK[k].un}</small></b><small>${brCurta(e.d)}/${e.d.slice(2, 4)}${fz && fz.n ? ` · dia ${fz.dias}` : ""}</small>`
+        + (st ? `<br><span class="pill p-${st[0]}" style="margin-top:4px">${st[1]}</span>` : "") + `</div>`;
+    }).join("");
+    $("alertas").innerHTML = alertas(ex, ult);
+  }
+
+  // gráfico pequeno
+  const temTT = ex.some((e) => e.v.tt != null);
+  $("cardMiniGraf").hidden = !temTT;
+  if (temTT) grafico("grafMini", "tt", 24, "dicaMini");
+
+  // vales
+  const vales = ex.filter((e) => e.v.tt != null && fase(e.d).f === "vale");
+  $("cardVales").hidden = !vales.length;
+  if (vales.length) {
+    $("alvoTxt").textContent = `${num(S.cfg.alvo[0], 0)}–${num(S.cfg.alvo[1], 0)} ng/dL`;
+    $("tabVales").innerHTML = `<tr><th>Coleta</th><th>Ciclo</th><th>Dia / intervalo</th><th>ng/dL</th><th></th></tr>` + vales.slice(-8).reverse().map((e) => {
+      const fz = fase(e.d), st = statusVal("tt", e.v.tt, e);
+      return `<tr><td>${br(e.d)}</td><td>${fz.n}ª</td><td>${fz.dias} / ${fz.tot} d</td><td><b>${num(e.v.tt, 0)}</b></td><td><span class="pill p-${st[0]}">${st[1]}</span></td></tr>`;
+    }).join("");
+  }
+}
+function precisaPSA() {
+  const p = S.ex.filter((e) => e.v.psa != null).map((e) => e.d).sort().pop();
+  return !p || difDias(p, hoje) > 300;
+}
+function alertas(ex, ult) {
+  const out = [];
+  const ht = ult("ht");
+  if (ht && ht.v.ht >= 54) out.push(`<div class="alert"><b>Hematócrito ${num(ht.v.ht, 1)}% (${brCurta(ht.d)}).</b> Acima de 54% a recomendação é suspender ou espaçar a reposição até normalizar, investigar apneia do sono/tabagismo e considerar flebotomia.</div>`);
+  else if (ht && ht.v.ht >= 52) out.push(`<div class="atencao"><b>Hematócrito ${num(ht.v.ht, 1)}%</b>: perto do limite de 54%. Hidratação na véspera da coleta, avaliar apneia; se o vale estiver alto, alongar o intervalo é a primeira medida.</div>`);
+  const psa = ult("psa");
+  if (psa) { const st = statusVal("psa", psa.v.psa, psa); if (st[0] === "mal") out.push(`<div class="alert"><b>PSA ${num(psa.v.psa, 2)} ng/mL (${brCurta(psa.d)})</b>: ${st[1]}. Critério de avaliação urológica.</div>`); }
+  const inj = injOrd();
+  const primeira = inj.length ? inj[0].d : null, umAno = primeira && difDias(primeira, hoje) < 365;
+  const idade = (k) => { const e = ult(k); return e ? difDias(e.d, hoje) : null; };
+  const ih = idade("ht"), ip = idade("psa");
+  const limite = umAno ? 120 : 365;
+  if (ih == null || ih > limite) out.push(`<div class="atencao">${ih == null ? "Sem hematócrito registrado." : `Último hematócrito há ${Math.round(ih / 30)} meses.`} No 1º ano: aos 3–4 e aos 12 meses; depois, anual.</div>`);
+  if (ip == null || ip > 365) out.push(`<div class="atencao">${ip == null ? "Sem PSA registrado." : `Último PSA há ${Math.round(ip / 30)} meses.`} PSA (e toque retal conforme a idade) no início, aos 3–12 meses e depois anualmente.</div>`);
+  // tendência dos vales
+  const vales = ex.filter((e) => e.v.tt != null && fase(e.d).f === "vale").slice(-3);
+  if (vales.length >= 2) {
+    const baixos = vales.filter((e) => e.v.tt < S.cfg.alvo[0]).length, altos = vales.filter((e) => e.v.tt > S.cfg.alvo[1]).length;
+    if (baixos === vales.length) out.push(`<div class="atencao"><b>Os últimos ${vales.length} vales ficaram abaixo do alvo.</b> Se houver sintomas no fim do ciclo, encurtar o intervalo (sem passar de 10 semanas) é o ajuste previsto no bulário.</div>`);
+    else if (altos === vales.length) out.push(`<div class="atencao"><b>Os últimos ${vales.length} vales ficaram acima do alvo.</b> Alongar o intervalo (até 14 semanas) reduz a exposição, o hematócrito e o estradiol.</div>`);
+  }
+  return out.join("") || `<div class="okbox">Nada fora do esperado nos últimos registros.</div>`;
+}
+
+/* ================= GRÁFICOS ================= */
+const pontosGraf = {}; // id → pontos clicáveis
+function eixoX(t0, t1, W, pl, pr) {
+  const span = Math.max(t1 - t0, 864e5);
+  return (d) => pl + (ms(d) - t0) / span * (W - pl - pr);
+}
+function passoY(span) { const bruto = span / 5, p = Math.pow(10, Math.floor(Math.log10(bruto))); return [1, 2, 2.5, 5, 10].map((m) => m * p).find((s) => s >= bruto); }
+
+// gráfico temporal de um exame, com aplicações, faixa de referência e (na testosterona) o alvo do vale
+function grafico(alvoId, k, meses, dicaId) {
+  const m = MK[k];
+  let ex = exOrd().filter((e) => e.v[k] != null);
+  const ini = meses ? somaDias(hoje, -Math.round(meses * 30.44)) : null;
+  if (ini) ex = ex.filter((e) => e.d >= ini);
+  const el = $(alvoId);
+  if (!ex.length) { el.innerHTML = `<p class="sub" style="padding:24px 0;text-align:center">Nenhum resultado de ${m.n.toLowerCase()} ${ini ? "neste período" : "registrado"}.</p>`; pontosGraf[alvoId] = []; return; }
+  const W = 560, Hh = alvoId === "grafMini" ? 220 : 260, pl = 46, pr = 14, pt = 22, pb = 28;
+  const inj = injOrd();
+  const injP = inj.find((x) => !ini || x.d >= ini);
+  const d0 = injP && injP.d < ex[0].d ? injP.d : ex[0].d;
+  const fim = hoje > ex[ex.length - 1].d ? hoje : ex[ex.length - 1].d;
+  const t0 = ms(somaDias(d0, -10)), t1 = ms(somaDias(fim, 10));
+  const x = eixoX(t0, t1, W, pl, pr);
+  const r = S.cfg.ref[k];
+  const vals = ex.map((e) => e.v[k]).concat(r[1], k === "ht" ? 55 : r[0]);
+  if (k === "tt") vals.push(S.cfg.alvo[1]);
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  const pad0 = (hi - lo) * 0.08 || 1; lo = Math.max(0, lo - pad0); hi = hi + pad0;
+  const st = passoY(hi - lo); lo = Math.floor(lo / st) * st; hi = Math.ceil(hi / st) * st;
+  const y = (v) => pt + (1 - (v - lo) / (hi - lo)) * (Hh - pt - pb);
+  const cl = (v) => Math.max(pt, Math.min(Hh - pb, y(v)));
+  let g = "";
+  // faixa de referência
+  g += `<rect x="${pl}" y="${cl(r[1])}" width="${W - pl - pr}" height="${Math.max(0, cl(r[0]) - cl(r[1]))}" fill="#EEEADC"/>`;
+  if (k === "tt") g += `<rect x="${pl}" y="${cl(S.cfg.alvo[1])}" width="${W - pl - pr}" height="${Math.max(0, cl(S.cfg.alvo[0]) - cl(S.cfg.alvo[1]))}" fill="#DCE6DE"/>`
+    + `<text x="${pl + 4}" y="${cl(S.cfg.alvo[0]) - 5}" style="fill:var(--ok);font-weight:700">alvo do vale</text>`;
+  if (m.max && m.max < hi) g += `<line x1="${pl}" x2="${W - pr}" y1="${y(m.max)}" y2="${y(m.max)}" stroke="var(--bad)" stroke-width="1.5" stroke-dasharray="5 4"/><text x="${W - pr - 4}" y="${y(m.max) - 5}" text-anchor="end" style="fill:var(--bad-text);font-weight:700">${num(m.max, 0)}${m.un}: limite</text>`;
+  // grade
+  for (let v = lo; v <= hi + 1e-9; v += st) g += `<line x1="${pl}" x2="${W - pr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-width="1"/><text x="${pl - 6}" y="${y(v) + 4}" text-anchor="end">${num(v, st < 1 ? 1 : 0)}</text>`;
+  // aplicações
+  inj.forEach((a, i) => { const ax = x(a.d); if (ax < pl - 1 || ax > W - pr + 1) return; g += `<line x1="${ax}" x2="${ax}" y1="${pt - 6}" y2="${Hh - pb}" stroke="var(--ambar)" stroke-width="2" opacity=".75"/><text x="${ax}" y="${pt - 9}" text-anchor="middle" style="fill:#8A5A12;font-weight:800;font-size:10px">${i + 1}</text>`; });
+  const pv = proximaPrevista();
+  if (pv && x(pv.d) <= W - pr && x(pv.d) >= pl) g += `<line x1="${x(pv.d)}" x2="${x(pv.d)}" y1="${pt - 6}" y2="${Hh - pb}" stroke="var(--ambar)" stroke-width="2" stroke-dasharray="3 3"/>`;
+  // hoje
+  if (x(hoje) <= W - pr) g += `<text x="${x(hoje)}" y="${Hh - pb + 1}" text-anchor="middle" style="fill:var(--ink);font-weight:800;font-size:9px">▲</text>`;
+  // linha
+  const pts = ex.map((e) => ({ e, px: x(e.d), py: y(e.v[k]), fz: fase(e.d) }));
+  if (pts.length > 1) g += `<path d="${pts.map((p, i) => (i ? "L" : "M") + p.px.toFixed(1) + "," + p.py.toFixed(1)).join("")}" fill="none" stroke="var(--brand)" stroke-width="2" stroke-linejoin="round" opacity=".55"/>`;
+  pts.forEach((p, i) => { g += marcador(p.px, p.py, k === "tt" || k === "e2" || k === "tl" ? p.fz.f : "neutro", i === pts.length - 1 ? 6 : 5); });
+  // rótulo do último
+  const l = pts[pts.length - 1];
+  g += `<text x="${Math.min(l.px, W - pr - 2)}" y="${l.py - 11}" text-anchor="${l.px > W - 60 ? "end" : "middle"}" style="font-weight:800;fill:var(--ink);font-size:12px">${num(l.e.v[k], m.dec)}</text>`;
+  // eixo x: meses
+  const marcas = []; let d = somaDias(d0, 0).slice(0, 8) + "01";
+  const totMeses = (t1 - t0) / (30.44 * 864e5), passoM = totMeses > 40 ? 6 : totMeses > 20 ? 3 : totMeses > 9 ? 2 : 1;
+  while (ms(d) <= t1) { if (ms(d) >= t0 && (+d.slice(5, 7) - 1) % passoM === 0) marcas.push(d); const [a, mm] = [+d.slice(0, 4), +d.slice(5, 7)]; d = (mm === 12 ? a + 1 : a) + "-" + pad(mm === 12 ? 1 : mm + 1) + "-01"; }
+  marcas.forEach((dm) => g += `<text x="${x(dm)}" y="${Hh - 8}" text-anchor="middle">${brMes(dm)}</text><line x1="${x(dm)}" x2="${x(dm)}" y1="${Hh - pb}" y2="${Hh - pb + 4}" stroke="var(--line)"/>`);
+  g += `<text x="2" y="11" style="font-weight:700">${m.un}</text>`;
+  // áreas de toque
+  pts.forEach((p, i) => g += `<circle cx="${p.px}" cy="${p.py}" r="16" fill="transparent" data-i="${i}" style="cursor:pointer"><title>${br(p.e.d)}: ${num(p.e.v[k], m.dec)} ${m.un}</title></circle>`);
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Evolução de ${m.n}">${g}</svg>`;
+  pontosGraf[alvoId] = pts;
+  el.querySelector("svg").onclick = (ev) => { const c = ev.target.closest("[data-i]"); if (!c) return; mostrarPonto(alvoId, k, +c.dataset.i, dicaId); };
+}
+function marcador(cx, cy, f, r) {
+  const cor = f === "neutro" ? "var(--brand)" : FASE_COR[f], ring = `stroke="var(--card)" stroke-width="2"`;
+  if (f === "pico") return `<path d="M${cx},${cy - r - 1}L${cx + r + 1},${cy + r}L${cx - r - 1},${cy + r}Z" fill="${cor}" ${ring}/>`;
+  if (f === "meio") return `<rect x="${cx - r + 0.5}" y="${cy - r + 0.5}" width="${2 * r - 1}" height="${2 * r - 1}" rx="2" fill="${cor}" ${ring}/>`;
+  if (f === "basal") return `<circle cx="${cx}" cy="${cy}" r="${r - 1}" fill="var(--card)" stroke="${cor}" stroke-width="2.5"/>`;
+  return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${cor}" ${ring}/>`;
+}
+function textoPonto(e, k) {
+  const m = MK[k], fz = fase(e.d), st = statusVal(k, e.v[k], e);
+  let t = `<b>${br(e.d)}</b>${e.lab ? " · " + esc(e.lab) : ""}<br><b style="font-size:18px">${num(e.v[k], m.dec)} ${m.un}</b> ${st ? `<span class="pill p-${st[0]}">${st[1]}</span>` : ""}`;
+  if (fz.n) t += `<br>Dia ${fz.dias} após a ${fz.n}ª aplicação (${br(fz.inj.d)}) · <span class="pill f-${fz.f}">${fz.rot}</span>` + (fz.f === "vale" ? ` · faltavam ${fz.falta} dias para a seguinte` : "");
+  else t += `<br><span class="pill f-basal">${fz.rot}</span>`;
+  const outros = ORDEM.filter((x) => x !== k && e.v[x] != null).map((x) => `${MK[x].c} ${num(e.v[x], MK[x].dec)}`);
+  if (outros.length) t += `<br><span class="sub">Mesmo exame: ${outros.join(" · ")}</span>`;
+  return t;
+}
+function mostrarPonto(alvoId, k, i, dicaId) {
+  const p = pontosGraf[alvoId][i];
+  $(dicaId).hidden = false; $(dicaId).innerHTML = textoPonto(p.e, k);
+}
+
+// sobreposição dos ciclos: x = dias desde a aplicação
+function graficoSobre() {
+  const ex = exOrd().filter((e) => e.v.tt != null).map((e) => ({ e, fz: fase(e.d) })).filter((p) => p.fz.n);
+  $("cardSobre").hidden = ex.length < 2;
+  if (ex.length < 2) return;
+  const W = 560, Hh = 250, pl = 46, pr = 14, pt = 14, pb = 34;
+  const maxD = Math.max(105, ...ex.map((p) => p.fz.dias + 5));
+  const x = (d) => pl + d / maxD * (W - pl - pr);
+  const vals = ex.map((p) => p.e.v.tt).concat(S.cfg.alvo[1], S.cfg.ref.tt[1], 0);
+  const st = passoY(Math.max(...vals)), hi = Math.ceil(Math.max(...vals) * 1.05 / st) * st, lo = 0;
+  const y = (v) => pt + (1 - (v - lo) / (hi - lo)) * (Hh - pt - pb);
+  let g = `<rect x="${pl}" y="${y(S.cfg.ref.tt[1])}" width="${W - pl - pr}" height="${y(S.cfg.ref.tt[0]) - y(S.cfg.ref.tt[1])}" fill="#EEEADC"/>`
+    + `<rect x="${pl}" y="${y(S.cfg.alvo[1])}" width="${W - pl - pr}" height="${y(S.cfg.alvo[0]) - y(S.cfg.alvo[1])}" fill="#DCE6DE"/>`;
+  for (let v = lo; v <= hi; v += st) g += `<line x1="${pl}" x2="${W - pr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${pl - 6}" y="${y(v) + 4}" text-anchor="end">${num(v, 0)}</text>`;
+  // zonas de fase no eixo
+  g += `<rect x="${x(0)}" y="${Hh - pb + 6}" width="${x(21) - x(0)}" height="5" rx="2" fill="#E9C9B4"/>`;
+  const iv = S.cfg.intervalo * 7;
+  g += `<rect x="${x(iv - 14)}" y="${Hh - pb + 6}" width="${x(Math.min(iv, maxD)) - x(iv - 14)}" height="5" rx="2" fill="#BFD0C3"/>`;
+  g += `<line x1="${x(iv)}" x2="${x(iv)}" y1="${pt}" y2="${Hh - pb}" stroke="var(--ambar)" stroke-width="2" stroke-dasharray="3 3"/><text x="${x(iv) - 4}" y="${pt + 10}" text-anchor="end" style="fill:#8A5A12;font-weight:700">próxima (${S.cfg.intervalo} sem)</text>`;
+  for (let s = 0; s * 7 <= maxD; s += 2) g += `<text x="${x(s * 7)}" y="${Hh - 6}" text-anchor="middle">${s}</text>`;
+  g += `<text x="${W - pr}" y="${Hh - 18}" text-anchor="end" style="font-size:10px">semanas após a aplicação</text><text x="2" y="10" style="font-weight:700">ng/dL</text>`;
+  const n = ex.length;
+  ex.forEach((p, i) => { const op = 0.35 + 0.65 * (i + 1) / n; g += `<g opacity="${op.toFixed(2)}">${marcador(x(p.fz.dias), y(p.e.v.tt), p.fz.f, 5)}</g>`; });
+  ex.forEach((p, i) => g += `<circle cx="${x(p.fz.dias)}" cy="${y(p.e.v.tt)}" r="14" fill="transparent" data-i="${i}" style="cursor:pointer"><title>${br(p.e.d)}: ${num(p.e.v.tt, 0)} ng/dL, dia ${p.fz.dias}</title></circle>`);
+  $("grafSobre").innerHTML = `<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Testosterona total por dia do ciclo">${g}</svg>`;
+  $("grafSobre").querySelector("svg").onclick = (ev) => { const c = ev.target.closest("[data-i]"); if (c) $("dicaSobre").innerHTML = textoPonto(ex[+c.dataset.i].e, "tt"); };
+}
+
+// "como estou": pequenos múltiplos (um gráfico por item, mesma escala 0–10)
+function graficoBem() {
+  const r = sintOrd(); $("cardBem").hidden = r.length < 2; if (r.length < 2) return;
+  const W = 260, Hh = 92, pl = 4, pr = 4, pt = 8, pb = 8;
+  const t0 = ms(r[0].d), t1 = ms(r[r.length - 1].d), x = eixoX(t0, t1, W, pl, pr), y = (v) => pt + (1 - v / 10) * (Hh - pt - pb);
+  const inj = injOrd().filter((a) => ms(a.d) >= t0 && ms(a.d) <= t1);
+  $("miniBem").innerHTML = SINT.map(([k, nome]) => {
+    const p = r.filter((s) => s[k] != null); if (!p.length) return "";
+    let g = `<line x1="${pl}" x2="${W - pr}" y1="${y(5)}" y2="${y(5)}" stroke="var(--line)" stroke-dasharray="2 3"/>`;
+    inj.forEach((a) => g += `<line x1="${x(a.d)}" x2="${x(a.d)}" y1="${pt}" y2="${Hh - pb}" stroke="var(--ambar)" stroke-width="2" opacity=".7"/>`);
+    g += `<path d="${p.map((s, i) => (i ? "L" : "M") + x(s.d).toFixed(1) + "," + y(s[k]).toFixed(1)).join("")}" fill="none" stroke="var(--brand)" stroke-width="2" stroke-linejoin="round"/>`;
+    const l = p[p.length - 1]; g += `<circle cx="${x(l.d)}" cy="${y(l[k])}" r="4" fill="var(--brand)"/>`;
+    return `<div><b>${nome}</b> <span class="sub">· último ${l[k]}</span><svg viewBox="0 0 ${W} ${Hh}" aria-label="${nome}">${g}</svg></div>`;
+  }).join("");
+}
+
+/* ================= JANELA DO TEMPO ================= */
+let marcTempo = "tt", perTempo = 24, filtroTl = "tudo";
+function renderTempo() {
+  const tem = ORDEM.filter((k) => S.ex.some((e) => e.v[k] != null));
+  if (!tem.includes(marcTempo)) marcTempo = tem[0] || "tt";
+  $("chMarc").innerHTML = (tem.length ? tem : ["tt"]).map((k) => `<button class="chip${k === marcTempo ? " on" : ""}" data-k="${k}">${MK[k].c}</button>`).join("");
+  grafico("grafTempo", marcTempo, perTempo, "dicaTempo");
+  const fases = ["tt", "tl", "e2"].includes(marcTempo);
+  $("legTempo").innerHTML = (fases ? `<span><i>${svgMini("vale")}</i>vale</span><span><i>${svgMini("meio")}</i>meio do ciclo</span><span><i>${svgMini("pico")}</i>pico/platô (≤ 3 sem)</span><span><i>${svgMini("basal")}</i>antes do Nebido</span>` : "")
+    + `<span><i style="width:3px;height:12px;background:var(--ambar)"></i>aplicação (nº)</span><span><i style="width:14px;height:10px;background:#EEEADC"></i>referência</span>` + (marcTempo === "tt" ? `<span><i style="width:14px;height:10px;background:#DCE6DE"></i>alvo do vale</span>` : "");
+  graficoSobre(); graficoBem(); linhaTempo();
+}
+function svgMini(f) { return `<svg width="14" height="14" viewBox="0 0 14 14" style="display:inline;vertical-align:-2px">${marcador(7, 7, f, 5)}</svg>`; }
+$("chMarc").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; marcTempo = b.dataset.k; $("dicaTempo").textContent = "Toque num ponto para ver data, valor e em que dia do ciclo foi colhido."; renderTempo(); };
+$("chPer").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; perTempo = +b.dataset.p; $("chPer").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); grafico("grafTempo", marcTempo, perTempo, "dicaTempo"); };
+$("chTl").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; filtroTl = b.dataset.f; $("chTl").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); linhaTempo(); };
+
+function linhaTempo() {
+  const inj = injOrd();
+  const ev = [];
+  if (filtroTl === "tudo" || filtroTl === "inj") inj.forEach((a, i) => ev.push({ t: "inj", d: a.d, o: a, n: i + 1, ant: inj[i - 1] }));
+  if (filtroTl === "tudo" || filtroTl === "ex") S.ex.forEach((e) => ev.push({ t: "ex", d: e.d, o: e }));
+  if (filtroTl === "tudo" || filtroTl === "sint") S.sint.forEach((s) => ev.push({ t: "sint", d: s.d, o: s }));
+  ev.sort((a, b) => a.d < b.d ? 1 : a.d > b.d ? -1 : (a.t === "inj" ? -1 : 1));
+  if (!ev.length) { $("tl").innerHTML = `<li class="ano"><span class="sub">Nada registrado ainda.</span></li>`; return; }
+  let ano = "", h = "";
+  ev.forEach((x) => {
+    if (x.d.slice(0, 4) !== ano) { ano = x.d.slice(0, 4); h += `<li class="ano"><b>${ano}</b></li>`; }
+    if (x.t === "inj") {
+      const a = x.o, intv = x.ant ? difDias(x.ant.d, a.d) : null;
+      const reac = (a.reac || []).filter((r) => r !== "nada").map((r) => REAC[r]);
+      h += `<li class="inj"><div class="dt">${diaSem(a.d)} · ${br(a.d)}</div><div class="tt">💉 ${x.n}ª aplicação de Nebido</div><div class="vv">`
+        + [a.lado ? LADO[a.lado] : "", intv ? `${semanas(intv)} sem após a anterior` : "", a.onde ? esc(a.onde) : "", a.lote ? "lote " + esc(a.lote) : ""].filter(Boolean).map((s) => `<span>${s}</span>`).join("")
+        + (reac.length ? `<br><b style="color:var(--bad-text)">${reac.join(", ")}</b>` : "") + (a.obs ? `<br>${esc(a.obs)}` : "")
+        + `</div><div class="acoes"><button data-ed="inj:${a.id}">Editar</button><button data-del="inj:${a.id}">Apagar</button></div></li>`;
+    } else if (x.t === "ex") {
+      const e = x.o, fz = fase(e.d);
+      const vals = ORDEM.filter((k) => e.v[k] != null).map((k) => { const st = statusVal(k, e.v[k], e); return `<span>${MK[k].c} <b>${num(e.v[k], MK[k].dec)}</b> ${MK[k].un}${st && st[0] !== "ok" ? ` <span class="pill p-${st[0]}">${st[1]}</span>` : ""}</span>`; }).join(" ");
+      h += `<li><div class="dt">${diaSem(e.d)} · ${br(e.d)}</div>${e.foto ? `<img class="th" data-foto="${e.id}" alt="Laudo de ${br(e.d)}">` : ""}<div class="tt">🧪 Exame${e.lab ? " · " + esc(e.lab) : ""}</div>`
+        + `<div class="sub">${fz.n ? `dia ${fz.dias} do ${fz.n}º ciclo · ` : ""}<span class="pill f-${fz.f}">${fz.rot}</span></div>`
+        + `<div class="vv" style="margin-top:4px">${vals || "<span class='sub'>sem valores digitados</span>"}${e.obs ? `<br><span class="sub">${esc(e.obs)}</span>` : ""}</div>`
+        + `<div class="acoes"><button data-ed="ex:${e.id}">Editar</button><button data-del="ex:${e.id}">Apagar</button></div></li>`;
+    } else {
+      const s = x.o;
+      h += `<li class="sint"><div class="dt">${diaSem(s.d)} · ${br(s.d)}</div><div class="tt">🙂 Como estava</div><div class="vv">${SINT.filter(([k]) => s[k] != null).map(([k, n]) => `<span>${n.split(" /")[0]} <b>${s[k]}</b></span>`).join("")}${s.obs ? `<br>${esc(s.obs)}` : ""}</div>`
+        + `<div class="acoes"><button data-del="sint:${s.id}">Apagar</button></div></li>`;
+    }
+  });
+  $("tl").innerHTML = h;
+  $("tl").querySelectorAll("img[data-foto]").forEach(async (im) => { const f = await fotos.get(im.dataset.foto).catch(() => null); if (f && f.startsWith("data:image")) im.src = f; else if (f) { im.replaceWith(Object.assign(document.createElement("button"), { className: "btn sec min", textContent: "📄 PDF", onclick: () => abrirPdf(f) })); } else im.remove(); });
+}
+function abrirPdf(url) { const w = window.open(); if (w) w.document.write(`<iframe src="${url}" style="border:0;width:100%;height:100%"></iframe>`); }
+$("tl").onclick = async (e) => {
+  const im = e.target.closest("img[data-foto]");
+  if (im && im.src) { $("modalImg").src = im.src; $("modal").hidden = false; return; }
+  const ed = e.target.closest("[data-ed]"), del = e.target.closest("[data-del]");
+  if (del) {
+    const [t, id] = del.dataset.del.split(":");
+    if (!confirm("Apagar este registro?")) return;
+    S[t] = S[t].filter((x) => x.id !== id); if (t === "ex") fotos.del(id).catch(() => {});
+    gravar(); renderTempo(); toast("Apagado");
+  }
+  if (ed) { const [t, id] = ed.dataset.ed.split(":"); aba("reg"); t === "inj" ? editarInj(id) : editarEx(id); }
+};
+$("fechaModal").onclick = $("modal").onclick = (e) => { if (e.target.id !== "modalImg") $("modal").hidden = true; };
+
+/* ================= REGISTRAR ================= */
+let tipoAtual = "inj";
+function tipoReg(t) {
+  tipoAtual = t;
+  $("tipoReg").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.v === t));
+  $("fInj").hidden = t !== "inj"; $("fEx").hidden = t !== "ex"; $("fSint").hidden = t !== "sint";
+  if (t === "inj" && !editando.inj) sugerirLado();
+  if (t === "ex") mostraFaseEx();
+}
+$("tipoReg").onclick = (e) => { const b = e.target.closest("button"); if (b) tipoReg(b.dataset.v); };
+grupo("iLado", false); grupo("iReac", true);
+const editando = { inj: null, ex: null };
+["iData", "eData", "sData"].forEach((k) => { $(k).value = hoje; $(k).max = hoje; });
+function listas() {
+  $("ondeLista").innerHTML = [...new Set(S.inj.map((a) => a.onde).filter(Boolean))].map((v) => `<option value="${esc(v)}">`).join("");
+  $("labLista").innerHTML = [...new Set(S.ex.map((a) => a.lab).filter(Boolean))].map((v) => `<option value="${esc(v)}">`).join("");
+}
+function sugerirLado() {
+  const u = injOrd().pop();
+  if (u && (u.lado === "GD" || u.lado === "GE")) { const l = u.lado === "GD" ? "GE" : "GD"; if (!escolha.iLado) definir("iLado", l); $("iLadoSug").textContent = `Sugestão: ${LADO[l]} (a anterior foi no ${LADO[u.lado]}).`; }
+  else $("iLadoSug").textContent = "";
+}
+function limparInj() { editando.inj = null; $("iData").value = hoje; $("iLote").value = $("iObs").value = ""; $("iOnde").value = (injOrd().pop() || {}).onde || ""; definir("iLado", null); definir("iReac", []); $("fInjTit").textContent = "Aplicação de Nebido"; $("salvaInj").textContent = "Salvar aplicação"; $("cancInj").hidden = true; sugerirLado(); }
+function editarInj(id) {
+  const a = S.inj.find((x) => x.id === id); if (!a) return;
+  tipoReg("inj"); editando.inj = id;
+  $("iData").value = a.d; $("iLote").value = a.lote || ""; $("iOnde").value = a.onde || ""; $("iObs").value = a.obs || "";
+  definir("iLado", a.lado || null); definir("iReac", a.reac || []);
+  $("fInjTit").textContent = "Editar aplicação de " + br(a.d); $("salvaInj").textContent = "Salvar alterações"; $("cancInj").hidden = false; $("iLadoSug").textContent = "";
+}
+$("cancInj").onclick = limparInj;
+$("salvaInj").onclick = () => {
+  const d = $("iData").value; if (!d) return alert("Informe a data da aplicação.");
+  if (d > hoje) return alert("A data não pode ser no futuro. Para marcar a próxima, use os Ajustes no Guia.");
+  const dup = S.inj.find((x) => x.d === d && x.id !== editando.inj); if (dup) return alert("Já existe uma aplicação registrada nesta data.");
+  const reg = { id: editando.inj || uid(), d, lado: escolha.iLado || "", lote: $("iLote").value.trim(), onde: $("iOnde").value.trim(), reac: escolha.iReac || [], obs: $("iObs").value.trim() };
+  S.inj = S.inj.filter((x) => x.id !== reg.id).concat(reg);
+  if (S.cfg.prox && S.cfg.prox <= d) S.cfg.prox = ""; // a data marcada já passou
+  gravar();
+  const n = injOrd().findIndex((x) => x.id === reg.id) + 1;
+  toast(`${n}ª aplicação salva`);
+  if ((reg.reac || []).includes("tosse")) alert("Tosse, falta de ar ou mal-estar durante ou logo após a injeção podem ser microembolia oleosa pulmonar (POME). Em geral passa em minutos a horas, mas se piorar, aparecer dor no peito ou dificuldade importante para respirar, procure atendimento.");
+  limparInj(); listas(); aba("painel");
+};
+
+/* ---------- exame ---------- */
+$("eVals").innerHTML = ORDEM.map((k) => {
+  const m = MK[k], alt = m.alt ? Object.keys(m.alt) : [];
+  return `<div><label for="v_${k}">${m.n}</label><div class="uni"><input type="text" inputmode="decimal" id="v_${k}" autocomplete="off">`
+    + (alt.length ? `<select id="u_${k}" aria-label="Unidade de ${m.n}"><option>${m.un}</option>${alt.map((u) => `<option>${u}</option>`).join("")}</select>` : `<em>${m.un}</em>`) + `</div></div>`;
+}).join("");
+let fotoAtual = null; // dataURL (imagem ou PDF) do laudo em edição
+function valorCampo(k) {
+  const s = $("v_" + k).value.trim().replace(/\s/g, ""); if (s === "") return null;
+  let t = s;
+  if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(t)) t = t.replace(/\./g, "").replace(",", "."); else t = t.replace(",", ".");
+  let n = Number(t); if (!isFinite(n)) return NaN;
+  const u = $("u_" + k) ? $("u_" + k).value : MK[k].un;
+  if (u !== MK[k].un) n = n * MK[k].alt[u];
+  return Math.round(n * 1000) / 1000;
+}
+function mostraFaseEx() {
+  const d = $("eData").value; if (!d) { $("eFase").textContent = ""; return; }
+  const fz = fase(d);
+  $("eFase").innerHTML = fz.n ? `Coleta no <b>dia ${fz.dias}</b> após a ${fz.n}ª aplicação (${br(fz.inj.d)}): <span class="pill f-${fz.f}">${fz.rot}</span>` : `<span class="pill f-basal">${fz.rot}</span> ${injOrd().length ? "" : "· registre as aplicações para o app saber a fase do ciclo"}`;
+}
+$("eData").onchange = mostraFaseEx;
+function limparEx() {
+  editando.ex = null; fotoAtual = null; $("eData").value = hoje; $("eObs").value = ""; $("ePrev").innerHTML = "";
+  ORDEM.forEach((k) => { $("v_" + k).value = ""; if ($("u_" + k)) $("u_" + k).value = MK[k].un; });
+  $("eLab").value = (exOrd().pop() || {}).lab || "";
+  $("fExTit").textContent = "Resultado de exame"; $("salvaEx").textContent = "Salvar exame"; $("cancEx").hidden = true; $("eFoto").value = $("ePdf").value = "";
+  mostraFaseEx();
+}
+async function editarEx(id) {
+  const e = S.ex.find((x) => x.id === id); if (!e) return;
+  tipoReg("ex"); limparEx(); editando.ex = id;
+  $("eData").value = e.d; $("eLab").value = e.lab || ""; $("eObs").value = e.obs || "";
+  ORDEM.forEach((k) => { if (e.v[k] != null) $("v_" + k).value = String(e.v[k]).replace(".", ","); });
+  $("fExTit").textContent = "Editar exame de " + br(e.d); $("salvaEx").textContent = "Salvar alterações"; $("cancEx").hidden = false;
+  if (e.foto) { const f = await fotos.get(id).catch(() => null); if (f) { fotoAtual = f; $("ePrev").innerHTML = f.startsWith("data:image") ? `Laudo anexado:<img src="${f}" alt="Laudo">` : "📄 PDF anexado."; } }
+  mostraFaseEx();
+}
+$("cancEx").onclick = limparEx;
+$("salvaEx").onclick = async () => {
+  const d = $("eData").value; if (!d) return alert("Informe a data da coleta.");
+  if (d > hoje) return alert("A data da coleta não pode ser no futuro.");
+  const v = {}; const ruins = [];
+  ORDEM.forEach((k) => { const n = valorCampo(k); if (n == null) return; if (isNaN(n) || n < MK[k].lim[0] || n > MK[k].lim[1]) ruins.push(MK[k].n); else v[k] = n; });
+  if (ruins.length) return alert("Confira: " + ruins.join(", ") + ". O valor parece fora do possível (ou a unidade está errada).");
+  if (!Object.keys(v).length && !fotoAtual && !confirm("Nenhum valor digitado e nenhuma foto. Salvar mesmo assim?")) return;
+  if (v.tt != null && v.tt < 40 && $("u_tt").value === "ng/dL" && !confirm(`Testosterona total ${num(v.tt, 1)} ng/dL é muito baixa. O laudo não estaria em nmol/L? (OK = salvar assim)`)) return;
+  const id = editando.ex || uid();
+  const reg = { id, d, lab: $("eLab").value.trim(), v, obs: $("eObs").value.trim(), foto: !!fotoAtual };
+  if (fotoAtual) { try { await fotos.put(id, fotoAtual); } catch (err) { reg.foto = false; alert("Os números foram salvos, mas a foto não coube na memória do navegador."); } }
+  else if (editando.ex) fotos.del(id).catch(() => {});
+  S.ex = S.ex.filter((x) => x.id !== id).concat(reg);
+  gravar(); toast("Exame salvo");
+  limparEx(); listas(); aba("tempo");
+};
+
+/* ---------- leitura de foto e PDF (no próprio aparelho) ---------- */
+function lerArquivo(f) { return new Promise((ok, erro) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = erro; r.readAsDataURL(f); }); }
+async function comprimir(f, maxLado, q) {
+  const url = await lerArquivo(f);
+  const img = await new Promise((ok, erro) => { const i = new Image(); i.onload = () => ok(i); i.onerror = erro; i.src = url; });
+  const s = Math.min(1, maxLado / Math.max(img.width, img.height));
+  const c = document.createElement("canvas"); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", q);
+}
+async function imagemParaLer(url) {
+  const img = await new Promise((ok, erro) => { const i = new Image(); i.onload = () => ok(i); i.onerror = erro; i.src = url; });
+  const s = Math.min(2.5, 2000 / img.width);
+  const c = document.createElement("canvas"); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+  const g = c.getContext("2d"); g.drawImage(img, 0, 0, c.width, c.height);
+  const d = g.getImageData(0, 0, c.width, c.height), p = d.data, hist = new Uint32Array(256);
+  for (let i = 0; i < p.length; i += 4) { const yy = (p[i] * 299 + p[i + 1] * 587 + p[i + 2] * 114) / 1000 | 0; p[i] = yy; hist[yy]++; }
+  let lo = 0, hi = 255, n = 0; const tot = p.length / 4;
+  for (; lo < 255 && (n += hist[lo]) < tot * 0.02; lo++);
+  n = 0; for (; hi > 0 && (n += hist[hi]) < tot * 0.02; hi--);
+  const k = 255 / Math.max(1, hi - lo);
+  for (let i = 0; i < p.length; i += 4) { const yy = Math.max(0, Math.min(255, (p[i] - lo) * k)); p[i] = p[i + 1] = p[i + 2] = yy; }
+  g.putImageData(d, 0, 0);
+  return c;
+}
+function carregaScript(src) { return new Promise((ok, erro) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = erro; document.head.appendChild(s); }); }
+let ocrWorker = null;
+async function textoFoto(url, progresso) {
+  if (!window.Tesseract) await carregaScript(OCR.js);
+  if (!ocrWorker) ocrWorker = await Tesseract.createWorker("por", 1, { workerPath: OCR.worker, corePath: OCR.core, langPath: OCR.lang,
+    logger: (m) => { if (m.status === "recognizing text") progresso(Math.round(m.progress * 100)); } });
+  await ocrWorker.setParameters({ tessedit_pageseg_mode: "6", preserve_interword_spaces: "1" });
+  const { data } = await ocrWorker.recognize(await imagemParaLer(url), { rotateAuto: true });
+  return data.text;
+}
+async function textoPdf(f) {
+  if (!window.pdfjsLib) { await carregaScript(PDFJS + "pdf.min.js"); pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + "pdf.worker.min.js"; }
+  const doc = await pdfjsLib.getDocument({ data: await f.arrayBuffer() }).promise;
+  let out = "";
+  for (let i = 1; i <= Math.min(doc.numPages, 8); i++) {
+    const c = await (await doc.getPage(i)).getTextContent();
+    const linhas = {};
+    c.items.forEach((it) => { const yk = Math.round(it.transform[5] / 3); (linhas[yk] = linhas[yk] || []).push(it); });
+    Object.keys(linhas).sort((a, b) => b - a).forEach((k) => { out += linhas[k].sort((a, b) => a.transform[4] - b.transform[4]).map((it) => it.str).join(" ") + "\n"; });
+  }
+  return out;
+}
+
+/* Lê o texto de um laudo e devolve { v: {tt, tl, …} na unidade digitada, u: {k: unidade}, data }.
+   Procura o nome do exame e pega o primeiro número plausível na mesma linha ou nas 3 seguintes
+   (pulando datas, horários e a faixa de referência quando ela vem antes do resultado). */
+function lerLaudo(texto) {
+  const T = texto.normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/\r/g, "");
+  const L = T.split("\n").map((s) => s.trim()).filter(Boolean);
+  const pats = {
+    tl: /TESTOSTERONA\s*LIVRE/,
+    tt: /TESTOSTERONA(?!\s*(LIVRE|BIODISP|BIO\b))(\s*TOTAL)?/,
+    e2: /ESTRADIOL|\bE2\b/,
+    shbg: /\bSHBG\b|GLOBULINA\s+LIGADORA/,
+    ht: /HEMATOCRITO/,
+    hb: /^HEMOGLOBINA(?!\s*(GLIC|CORPUSC|A1))|\bHEMOGLOBINA\s*[\.:]{2,}|^HB\b/,
+    psa: /(PSA|ANTIGENO\s+PROSTATICO\s+ESPECIFICO)(\s*TOTAL)?(?!\s*(LIVRE|L\b|\/|RELACAO))/,
+    lh: /\bLH\b|HORMONIO\s+LUTEINIZANTE/,
+    fsh: /\bFSH\b|FOLICULO\s*-?\s*ESTIMULANTE/,
+  };
+  const unid = { tt: [/NMOL\s*\/\s*L/, "nmol/L"], tl: [/PG\s*\/\s*ML/, "pg/mL", /PMOL\s*\/\s*L/, "pmol/L", /NMOL\s*\/\s*L/, "nmol/L"], e2: [/PMOL\s*\/\s*L/, "pmol/L"] };
+  const out = { v: {}, u: {} };
+  const numRe = /(?<![\d\/:])(\d{1,4}(?:[.,]\d{3})*(?:[.,]\d+)?)(?![\d\/:])/g;
+  const paraNum = (s) => { if (/^\d{1,3}(\.\d{3})+$/.test(s)) return +s.replace(/\./g, ""); if (/^\d{1,3}(\.\d{3})+,\d+$/.test(s)) return +s.replace(/\./g, "").replace(",", "."); return +s.replace(",", "."); };
+  for (const k of ["tl", "tt", "e2", "shbg", "ht", "hb", "psa", "lh", "fsh"]) {
+    if (out.v[k] != null) continue;
+    for (let i = 0; i < L.length && out.v[k] == null; i++) {
+      const m = L[i].match(pats[k]); if (!m) continue;
+      if (k === "tt" && /LIVRE|BIODISP/.test(L[i])) continue;
+      if (k === "hb" && /GLICADA|CORPUSCULAR|A1C/.test(L[i])) continue;
+      if (k === "psa" && (/RELACAO/.test(L[i]) || (/LIVRE/.test(L[i]) && !/TOTAL/.test(L[i])))) continue;
+      const janela = [L[i].slice(m.index + m[0].length), L[i + 1] || "", L[i + 2] || "", L[i + 3] || ""];
+      for (let j = 0; j < janela.length && out.v[k] == null; j++) {
+        let linha = janela[j];
+        if (j > 0 && Object.entries(pats).some(([kk, p]) => kk !== k && p.test(linha) && !(k === "tt" && kk === "tl" && false))) break; // outro exame começou
+        linha = linha.replace(/\b\d{1,2}\/\d{1,2}\/\d{2,4}\b/g, " ").replace(/\b\d{1,2}:\d{2}\b/g, " ");
+        // faixa de referência "249 a 836" ou "249 - 836": pula
+        const semFaixa = linha.replace(/(\d[\d.,]*)\s*(A|-|ATE|–)\s*(\d[\d.,]*)/g, " ").replace(/(INFERIOR|SUPERIOR|MENOR|MAIOR|ATE|<|>)\s*(A\s*)?(DE\s*)?\d[\d.,]*/g, " ");
+        numRe.lastIndex = 0; let mm;
+        while ((mm = numRe.exec(semFaixa))) {
+          const n = paraNum(mm[1]); if (!isFinite(n)) continue;
+          const [a, b] = MK[k].lim; let ok = n >= a && n <= b;
+          if (k === "tt" && n < 2) ok = false;
+          if (ok) { out.v[k] = n; break; }
+        }
+        if (out.v[k] != null && unid[k]) { const tx = janela[j]; for (let q = 0; q < unid[k].length; q += 2) if (unid[k][q].test(tx)) { out.u[k] = unid[k][q + 1]; break; } }
+      }
+    }
+  }
+  const dm = T.match(/(COLETA|COLHIDO|RECEBIDO|ATENDIMENTO|CADASTRO)[^\n\d]{0,40}(\d{2})\/(\d{2})\/(\d{2,4})/) || T.match(/\b(\d{2})\/(\d{2})\/(20\d{2})\b/);
+  if (dm) { const g = dm.length === 5 ? dm.slice(2) : dm.slice(1); let a = g[2]; if (a.length === 2) a = "20" + a; const s = `${a}-${g[1]}-${g[0]}`; if (/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(s) && s <= hoje) out.data = s; }
+  const lab = T.match(/\b(FLEURY|DASA|DB DIAGNOSTICOS|HERMES PARDINI|SANTA LUZIA|DIAGNOSTICOS DA AMERICA|UNIMED|SABIN|A\+|LAVOISIER|DELBONI|SALOMAO ZOPPI|NOSSO LAB|ANALISYS|SANTA CATARINA)\b/);
+  if (lab) out.lab = lab[1].split(" ").map((w) => w[0] + w.slice(1).toLowerCase()).join(" ");
+  return out;
+}
+function preencher(lido) {
+  const achou = [];
+  ORDEM.forEach((k) => {
+    if (lido.v[k] == null) return;
+    $("v_" + k).value = String(lido.v[k]).replace(".", ",");
+    if ($("u_" + k)) $("u_" + k).value = lido.u[k] || MK[k].un;
+    achou.push(MK[k].c.toLowerCase());
+  });
+  if (lido.data) { $("eData").value = lido.data; achou.push("data"); mostraFaseEx(); }
+  if (lido.lab && !$("eLab").value) $("eLab").value = lido.lab;
+  return achou;
+}
+$("eFoto").onchange = async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  $("ePrev").textContent = "Preparando a foto…";
+  let url;
+  try { url = await comprimir(f, 2000, 0.85); fotoAtual = await comprimir(f, 1600, 0.78); }
+  catch (err) { $("ePrev").textContent = "Não consegui abrir esta foto. Tente outra."; return; }
+  const foto = `<img src="${url}" alt="Foto do laudo">`;
+  $("ePrev").innerHTML = `<b>Lendo os números da foto…</b> <span id="ocrPct"></span><br><small>Na primeira vez pode levar até 1 minuto.</small>` + foto;
+  try {
+    const t = await textoFoto(url, (p) => { const el = $("ocrPct"); if (el) el.textContent = p + "%"; });
+    window.__ocrTexto = t;
+    const achou = preencher(lerLaudo(t));
+    $("ePrev").innerHTML = (achou.length ? `📷 Li na foto: <b>${achou.join(", ")}</b>. <b>Confira cada número com a imagem</b>: a leitura de foto pode errar um dígito ou a vírgula.` : "Não consegui achar os números nesta foto. Digite abaixo, conferindo com a imagem.") + foto;
+  } catch (err) { $("ePrev").innerHTML = "Não consegui ler a foto automaticamente (confira a internet). Digite os números abaixo." + foto; }
+};
+$("ePdf").onchange = async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  if (f.size > 8 * 1024 * 1024) { $("ePrev").textContent = "PDF grande demais (máx. 8 MB). Use uma foto da página do resultado."; return; }
+  fotoAtual = await lerArquivo(f);
+  $("ePrev").innerHTML = `📄 <b>${esc(f.name)}</b>: lendo…`;
+  try {
+    const achou = preencher(lerLaudo(await textoPdf(f)));
+    $("ePrev").innerHTML = `📄 <b>${esc(f.name)}</b>: ` + (achou.length ? `li ${achou.join(", ")}. Confira com o laudo.` : "não achei os números; digite abaixo.");
+  } catch (err) { $("ePrev").innerHTML = `📄 <b>${esc(f.name)}</b> anexado. Digite os números abaixo.`; }
+};
+
+/* ---------- como estou ---------- */
+$("sliders").innerHTML = SINT.map(([k, n]) => `<div class="slider"><div class="top"><span>${n}</span><span id="sv_${k}">—</span></div><input type="range" min="0" max="10" step="1" id="s_${k}" value="5" data-toc="0"><div class="ext"><span>0 péssimo</span><span>10 ótimo</span></div></div>`).join("");
+SINT.forEach(([k]) => $("s_" + k).oninput = (e) => { e.target.dataset.toc = "1"; $("sv_" + k).textContent = e.target.value; });
+$("salvaSint").onclick = () => {
+  const d = $("sData").value; if (!d || d > hoje) return alert("Confira a data.");
+  const reg = { id: uid(), d, obs: $("sObs").value.trim() }; let algum = false;
+  SINT.forEach(([k]) => { const el = $("s_" + k); if (el.dataset.toc === "1") { reg[k] = +el.value; algum = true; } });
+  if (!algum) return alert("Arraste pelo menos um dos itens.");
+  S.sint = S.sint.filter((x) => x.d !== d).concat(reg);
+  gravar(); toast("Registro salvo");
+  SINT.forEach(([k]) => { $("s_" + k).value = 5; $("s_" + k).dataset.toc = "0"; $("sv_" + k).textContent = "—"; }); $("sObs").value = "";
+  aba("tempo");
+};
+
+/* ================= AJUSTES E BACKUP ================= */
+function renderCfg() {
+  $("cInt").value = S.cfg.intervalo; $("cProx").value = S.cfg.prox || ""; $("cProx").min = hoje;
+  $("cAlvoMin").value = S.cfg.alvo[0]; $("cAlvoMax").value = S.cfg.alvo[1]; $("cAtaque").checked = !!S.cfg.ataque;
+  $("tabRef").innerHTML = `<tr><th>Exame</th><th>Mín.</th><th>Máx.</th><th>Unid.</th></tr>` + ORDEM.map((k) =>
+    `<tr><td>${MK[k].n}</td><td><input type="text" inputmode="decimal" data-r="${k}:0" value="${String(S.cfg.ref[k][0]).replace(".", ",")}" style="padding:6px;width:72px;text-align:right"></td><td><input type="text" inputmode="decimal" data-r="${k}:1" value="${String(S.cfg.ref[k][1]).replace(".", ",")}" style="padding:6px;width:72px;text-align:right"></td><td>${MK[k].un}</td></tr>`).join("");
+}
+$("salvaCfg").onclick = () => {
+  const it = +$("cInt").value; if (!(it >= 6 && it <= 20)) return alert("Intervalo entre 6 e 20 semanas.");
+  const a0 = +$("cAlvoMin").value, a1 = +$("cAlvoMax").value; if (!(a0 > 0 && a1 > a0)) return alert("Confira o alvo do vale.");
+  S.cfg.intervalo = it; S.cfg.prox = $("cProx").value || ""; S.cfg.alvo = [a0, a1]; S.cfg.ataque = $("cAtaque").checked;
+  document.querySelectorAll("[data-r]").forEach((el) => { const [k, i] = el.dataset.r.split(":"); const n = Number(el.value.replace(",", ".")); if (isFinite(n) && el.value !== "") S.cfg.ref[k][+i] = n; });
+  gravar(); toast("Ajustes salvos");
+};
+$("exportar").onclick = async () => {
+  if (DEMO) return alert("Na demonstração não há backup.");
+  const ff = {};
+  for (const e of S.ex) if (e.foto) { const f = await fotos.get(e.id).catch(() => null); if (f) ff[e.id] = f; }
+  const blob = new Blob([JSON.stringify({ app: "minha-testosterona", versao: 1, gerado: new Date().toISOString(), dados: S, fotos: ff })], { type: "application/json" });
+  const nomeArq = `testosterona-backup-${hoje}.json`;
+  const file = new File([blob], nomeArq, { type: "application/json" });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: "Backup · Minha testosterona" }); return; } catch (err) { if (err.name === "AbortError") return; } }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nomeArq; document.body.appendChild(a); a.click(); a.remove();
+  $("backupMsg").textContent = `Backup gerado: ${S.inj.length} aplicações, ${S.ex.length} exames, ${Object.keys(ff).length} fotos.`;
+};
+// junta dados de fora (backup ou texto colado) sem duplicar: aplicação = mesma data; exame = mesma data (+ mesmo laboratório, se houver)
+function juntar(dados, ff) {
+  let ni = 0, ne = 0, ns = 0;
+  (dados.inj || []).forEach((a) => {
+    if (!a || !/^\d{4}-\d{2}-\d{2}$/.test(a.d)) return;
+    const ex = S.inj.find((x) => x.d === a.d);
+    if (ex) { Object.keys(a).forEach((k) => { if (k !== "id" && (ex[k] == null || ex[k] === "" || (Array.isArray(ex[k]) && !ex[k].length))) ex[k] = a[k]; }); }
+    else { S.inj.push(Object.assign({ lado: "", lote: "", onde: "", reac: [], obs: "" }, a, { id: a.id || uid() })); ni++; }
+  });
+  (dados.ex || []).forEach((e) => {
+    if (!e || !/^\d{4}-\d{2}-\d{2}$/.test(e.d)) return;
+    const v = {}; Object.entries(e.v || {}).forEach(([k, n]) => { if (MK[k] && n != null && isFinite(+n)) v[k] = +n; });
+    const ex = S.ex.find((x) => x.d === e.d && (!e.lab || !x.lab || x.lab === e.lab));
+    if (ex) { Object.entries(v).forEach(([k, n]) => { if (ex.v[k] == null) ex.v[k] = n; }); if (!ex.lab && e.lab) ex.lab = e.lab; if (e.obs && !(ex.obs || "").includes(e.obs)) ex.obs = [ex.obs, e.obs].filter(Boolean).join(" · "); if (ff && e.id && ff[e.id] && !ex.foto) { ex.foto = true; fotos.put(ex.id, ff[e.id]); } }
+    else { const id = e.id || uid(); const temFoto = !!(ff && e.id && ff[e.id]); S.ex.push({ id, d: e.d, lab: e.lab || "", v, obs: e.obs || "", foto: temFoto }); if (temFoto) fotos.put(id, ff[e.id]); ne++; }
+  });
+  (dados.sint || []).forEach((s) => { if (s && /^\d{4}-\d{2}-\d{2}$/.test(s.d) && !S.sint.some((x) => x.d === s.d)) { S.sint.push(Object.assign({}, s, { id: s.id || uid() })); ns++; } });
+  if (dados.cfg && !S.inj.length && !S.ex.length) Object.assign(S.cfg, dados.cfg);
+  normalizar(S); gravar(); listas();
+  return `Juntei ${ni} aplicação(ões), ${ne} exame(s) e ${ns} registro(s) de como estava. Os que já existiam foram completados, sem duplicar.`;
+}
+$("importar").onchange = async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  if (DEMO) return alert("Na demonstração não dá para importar.");
+  try {
+    const j = JSON.parse(await f.text());
+    const dados = j.dados || j;
+    $("backupMsg").textContent = juntar(dados, j.fotos || {});
+  } catch (err) { alert("Arquivo inválido: não é um backup deste app."); }
+  e.target.value = "";
+};
+$("abrirColar").onclick = () => { $("colarBox").hidden = !$("colarBox").hidden; };
+$("colarOk").onclick = () => {
+  if (DEMO) return alert("Na demonstração não dá para importar.");
+  let txt = $("colar").value.trim(); if (!txt) return;
+  txt = txt.replace(/^```(json)?/i, "").replace(/```$/, "").trim();
+  try { const j = JSON.parse(txt); $("backupMsg").textContent = juntar(j.dados || j, j.fotos || {}); $("colar").value = ""; $("colarBox").hidden = true; }
+  catch (err) { alert("Não entendi o texto colado. Ele precisa estar no formato JSON (começa com { e termina com })."); }
+};
+$("apagar").onclick = async () => {
+  if (DEMO) return;
+  if (!confirm("Apagar TODAS as aplicações, exames, fotos e registros deste aparelho? Baixe um backup antes.")) return;
+  if (prompt('Para confirmar, digite APAGAR') !== "APAGAR") return;
+  localStorage.removeItem(KEY); await fotos.limpar().catch(() => {}); location.reload();
+};
+
+/* ---------- lembretes (.ics) ---------- */
+$("ics").onclick = () => {
+  const p = proximaPrevista(); if (!p) return;
+  if (DEMO) return alert("Na demonstração os lembretes não são baixados.");
+  const ymd = (s) => s.replace(/-/g, ""), url = location.href.split("?")[0];
+  const n = injOrd().length + 1;
+  const ev = (id, d, tit, desc, alarme) => ["BEGIN:VEVENT", `UID:testo-${id}-${ymd(d)}@minha-testosterona`, "DTSTAMP:" + ymd(hoje) + "T120000Z",
+    "DTSTART;VALUE=DATE:" + ymd(d), "DTEND;VALUE=DATE:" + ymd(somaDias(d, 1)), "SUMMARY:" + tit, "DESCRIPTION:" + desc + " " + url, "URL:" + url,
+    "BEGIN:VALARM", "TRIGGER:" + alarme, "ACTION:DISPLAY", "DESCRIPTION:" + tit, "END:VALARM", "END:VEVENT"].join("\r\n");
+  const coleta = somaDias(p.d, -7) < hoje ? hoje : somaDias(p.d, -7);
+  const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Minha testosterona//PT", "CALSCALE:GREGORIAN",
+    ev("coleta", coleta, "Coleta do vale da testosterona", `Testosterona total + hemograma${precisaPSA() ? " + PSA" : ""}, de manhã, antes da ${n}ª aplicação de Nebido (${br(p.d)}).`, "-PT15H"),
+    ev("aplic", p.d, `${n}ª aplicação de Nebido`, `Undecilato de testosterona 1000 mg IM, glúteo, injeção lenta (≥ 2 min). Registrar no app:`, "-P2D"),
+    "END:VCALENDAR"].join("\r\n");
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([ics], { type: "text/calendar;charset=utf-8" }));
+  a.download = `nebido-${ymd(p.d)}.ics`; document.body.appendChild(a); a.click(); a.remove();
+  toast("Abra o arquivo e toque em Adicionar");
+};
+
+/* ================= GUIA ================= */
+const GUIA = `
+<details class="cap" open><summary><span>01</span>O que é o Nebido</summary><div class="txt">
+<p><b>Undecilato de testosterona 1000 mg em 4 mL</b> de óleo de rícino com benzoato de benzila, para injeção intramuscular profunda. O éster longo (11 carbonos) fica num depósito oleoso no músculo e é liberado devagar; no sangue, esterases separam a testosterona do ácido undecanoico.</p>
+<p>Por isso, ao contrário do cipionato/enantato (picos altos e vales baixos a cada 2–3 semanas), o Nebido dá níveis mais estáveis com 4–5 aplicações por ano. A testosterona liberada é a mesma molécula endógena: segue o metabolismo habitual para <b>DHT</b> (5α-redutase) e <b>estradiol</b> (aromatase).</p>
+</div></details>
+
+<details class="cap"><summary><span>02</span>Esquema de aplicação</summary><div class="txt">
+<ul>
+<li><b>Manutenção:</b> 1 ampola a cada <b>10 a 14 semanas</b> (o bulário afirma que nessa frequência não há acúmulo).</li>
+<li><b>Início:</b> a 2ª aplicação pode ser feita <b>6 semanas</b> após a 1ª (dose de ataque), para chegar mais cedo ao estado de equilíbrio; não antes disso.</li>
+<li><b>Ajuste fino:</b> pelo nível no fim do ciclo (vale) e pelos sintomas nas últimas semanas: vale baixo ou sintomas antes da hora → encurtar (até 10 semanas); vale alto, hematócrito subindo ou sintomas de excesso → alongar (até 14 semanas).</li>
+<li>O estado de equilíbrio leva alguns ciclos (em geral a partir da 3ª–4ª aplicação). Vales das primeiras aplicações tendem a ser mais baixos que os de manutenção.</li>
+</ul>
+</div></details>
+
+<details class="cap"><summary><span>03</span>A curva ao longo do ciclo</summary><div class="txt">
+<p>Depois da injeção, a testosterona sobe e atinge o <b>pico em geral na 1ª–2ª semana</b>, mantém um platô alto e depois cai devagar até o fim do intervalo. Os estudos farmacocinéticos descrevem meia-vida aparente longa, da ordem de semanas, com variação individual grande (massa muscular, gordura no local, técnica, SHBG).</p>
+<p>É por isso que o mesmo intervalo de 12 semanas serve muito bem a uns e mal a outros. O gráfico <b>Meu perfil no ciclo</b> (aba Janela do tempo) sobrepõe todos os seus exames pelo dia após a aplicação: com o tempo, ele mostra a <b>sua</b> curva.</p>
+<h4>Como o app classifica cada exame</h4>
+<ul><li><b>Pico/platô alto:</b> até 21 dias após a aplicação.</li><li><b>Vale:</b> nos últimos 14 dias antes da aplicação seguinte (ou depois do prazo, se atrasou).</li><li><b>Meio do ciclo:</b> o resto.</li></ul>
+<p>Só o vale serve para decidir o intervalo. Um valor “alto” na 2ª semana é esperado e não deve ser lido como excesso.</p>
+</div></details>
+
+<details class="cap"><summary><span>04</span>Quando colher e o que pedir</summary><div class="txt">
+<ul>
+<li><b>Testosterona total no vale</b>: nos 7–10 dias antes da próxima aplicação, de manhã. Alvo prático do vale: metade inferior a média da faixa normal; o app usa <b>350–650 ng/dL</b> (editável nos Ajustes). Para converter: ng/dL = nmol/L × 28,84.</li>
+<li><b>Hemograma</b> (hematócrito/hemoglobina): antes de começar, aos 3–4 meses, aos 12 meses e depois anual (ou a cada ciclo, se estiver perto do limite).</li>
+<li><b>PSA</b> (± toque retal, conforme idade e risco): no início, aos 3–12 meses, depois anual.</li>
+<li><b>Úteis:</b> SHBG e albumina (para testosterona livre calculada, sobretudo se SHBG alterada), estradiol se houver sintomas (ginecomastia, retenção hídrica, labilidade), perfil lipídico, função hepática. <b>LH e FSH</b> ficam suprimidos na reposição: é o esperado.</li>
+<li>Mesmo laboratório e mesmo método sempre que possível: imunoensaios variam entre si, principalmente em valores baixos; LC-MS/MS é a referência.</li>
+</ul>
+</div></details>
+
+<details class="cap"><summary><span>05</span>Sinais de alerta nos exames</summary><div class="txt">
+<ul>
+<li><b>Hematócrito ≥ 54%:</b> suspender/espaçar até normalizar, rever apneia do sono, tabagismo, altitude; flebotomia se necessário. Entre 50–54%: atenção, hidratar bem na véspera da coleta, preferir alongar o intervalo.</li>
+<li><b>PSA:</b> acima de 4 ng/mL, ou aumento &gt; 1,4 ng/mL em 12 meses → avaliação urológica. Um pequeno aumento nos primeiros meses é esperado.</li>
+<li><b>Estradiol alto</b> com sintomas: em geral reflete exposição alta (vale alto). Ajustar o intervalo antes de pensar em inibidor de aromatase.</li>
+</ul>
+<p>O app sinaliza esses pontos automaticamente no Painel e na linha do tempo.</p>
+</div></details>
+
+<details class="cap"><summary><span>06</span>A injeção: técnica e reações</summary><div class="txt">
+<ul>
+<li><b>Intramuscular profunda no glúteo</b> (quadrante superolateral / ventroglúteo), <b>muito lenta: pelo menos 2 minutos</b> para os 4 mL. Alternar os lados (o app sugere).</li>
+<li><b>POME</b> (microembolia oleosa pulmonar): tosse, falta de ar, mal-estar, aperto no peito, tontura ou suor, durante ou logo após a injeção. Em geral dura minutos e passa sozinha; é o motivo de ficar em observação por cerca de 30 minutos depois (nos EUA, onde o produto equivalente se chama Aveed, a observação de 30 min é obrigatória).</li>
+<li><b>Anafilaxia</b> é rara, mas possível.</li>
+<li>Cuidado com anticoagulantes/plaquetopenia (hematoma). Registre no app qualquer reação: ajuda a decidir local, técnica e quem aplica.</li>
+</ul>
+</div></details>
+
+<details class="cap"><summary><span>07</span>Outros pontos práticos</summary><div class="txt">
+<ul>
+<li><b>Fertilidade:</b> a reposição suprime LH/FSH e a espermatogênese; costuma ser reversível ao parar, mas pode levar meses.</li>
+<li>Pode piorar <b>apneia do sono</b> e causar <b>retenção hídrica</b>; acne, oleosidade e queda de cabelo dependem da DHT.</li>
+<li>Humor, energia, libido e sono que caem nas últimas semanas do ciclo, com vale baixo, sugerem intervalo longo demais. Use a aba <b>Como estou</b> para enxergar esse padrão.</li>
+<li>Sintomas de excesso (irritabilidade, insônia, acne, edema) perto do pico sugerem exposição alta.</li>
+</ul>
+</div></details>
+
+<details class="cap"><summary><span>08</span>Como trazer o histórico antigo</summary><div class="txt">
+<p><b>Pelo app:</b> aba Registrar → Exame → foto do laudo antigo. A data da coleta e os valores são lidos da foto (confira). A foto fica guardada e aparece na linha do tempo.</p>
+<p><b>Pelo Claude:</b> mande as fotos dos exames antigos e as datas das aplicações na conversa; ele devolve um texto no formato do app. Aqui embaixo, em <b>Backup e histórico → Colar dados</b>, cole o texto. Nada duplica: aplicação na mesma data ou exame na mesma data são completados.</p>
+<p class="refs">Formato: <code>{"inj":[{"d":"AAAA-MM-DD","lado":"GD|GE"}],"ex":[{"d":"AAAA-MM-DD","lab":"…","v":{"tt":ng/dL,"tl":ng/dL,"e2":pg/mL,"shbg":nmol/L,"ht":%,"hb":g/dL,"psa":ng/mL,"lh":…,"fsh":…},"obs":"…"}]}</code></p>
+</div></details>
+
+<p class="note">Fontes: bula/RCM do Nebido (Bayer; UE e Brasil), bula do Aveed (FDA), diretriz da Endocrine Society para hipogonadismo masculino (Bhasin et al., 2018), faixa harmonizada de testosterona (Travison et al., 2017). Ferramenta pessoal de acompanhamento: as decisões seguem o julgamento clínico.</p>`;
+
+/* ================= DEMONSTRAÇÃO ================= */
+function demo() {
+  const d = (n) => somaDias(hoje, -n), inj = [], ex = [], sint = [];
+  // 9 aplicações: 1ª, +6 sem, depois a cada 12 sem (com uma de 14 e o ajuste para 11)
+  const gaps = [0, 42, 84, 84, 98, 84, 77, 77, 77];
+  let t = 650; gaps.forEach((g, i) => { t -= g; inj.push({ id: "i" + i, d: d(t), lado: i % 2 ? "GE" : "GD", onde: "Clínica", reac: i === 4 ? ["tosse"] : ["nada"], lote: "", obs: i === 4 ? "Tosse por ~3 min, passou sozinha" : "" }); });
+  const curva = (dia) => Math.round(260 + 900 * Math.exp(-dia / 45) * (1 - Math.exp(-dia / 4)));
+  const ex0 = { id: "e0", d: d(680), lab: "Laboratório A", v: { tt: 198, tl: 3.9, ht: 44.1, hb: 14.8, psa: 0.8, lh: 2.1, fsh: 3.4, shbg: 31, e2: 18 }, foto: false, obs: "basal" };
+  ex.push(ex0);
+  const coletas = [[1, 14], [2, 79], [3, 76], [4, 90], [5, 20], [5, 79], [6, 72], [7, 70], [8, 45]];
+  coletas.forEach(([k, dia], i) => {
+    const dd = somaDias(inj[k].d, dia);
+    if (dd > hoje) return;
+    const tt = Math.round(curva(dia) * (k < 3 ? 0.82 : 1) + (i % 3 - 1) * 25);
+    ex.push({ id: "e" + (i + 1), d: dd, lab: "Laboratório A", v: { tt, ht: +(45 + k * 0.7 + (dia < 30 ? 1.2 : 0)).toFixed(1), hb: +(15 + k * 0.2).toFixed(1), ...(i % 3 === 0 ? { psa: +(0.9 + k * 0.06).toFixed(2), e2: Math.round(tt / 22) } : {}) }, foto: false, obs: "" });
+  });
+  for (let n = 160; n >= 3; n -= 10) { const fz = (() => { const a = inj.filter((x) => x.d <= d(n)).pop(); return a ? difDias(a.d, d(n)) : 0; })(); const q = fz > 60 ? -2 : fz < 25 ? 1 : 0; sint.push({ id: "s" + n, d: d(n), libido: 6 + q, energia: 6 + q, humor: 7 + Math.round(q / 2), sono: 7, ereção: 7 + q }); }
+  return { cfg: { intervalo: 11, ataque: true }, inj, ex, sint };
+}
+
+/* ================= início ================= */
+if (DEMO) $("demoAviso").hidden = false;
+listas(); limparInj(); limparEx();
+if (Q.get("aba")) aba(Q.get("aba")); else renderPainel();
+</script>
+</body>
+</html>
