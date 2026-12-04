@@ -47,7 +47,8 @@ App do paciente: `clozapina.html` (link pessoal com `?c=CÓDIGO&n=Nome&i=início
 5. escrever `saida.status` na coluna *Status V Saúde*; incluir `alertas` e `atrasados` no relatório do médico.
 Teste sem anexar nada: `node clozapina.js cloz.json saida.json --simular`.
 
-## Meu peso, mapa da pressão e Régua de sintomas (planilha única dos links pessoais)
+## Meu peso, mapa da pressão, Régua de sintomas e pré-ECT (planilha única dos links pessoais)
+Busca de pacientes nos painéis e índice do vSaúde: `ROTINA-INDICE.md`.
 Os apps `peso.html` (peso e aba de pressão) e `index.html` (Régua, ansiedade, pânico, TOC, sono) mandam as respostas para a planilha
 "Regua de sintomas . registro (respostas)". `registros.js` transforma cada envio em PDF nos Arquivos do paciente no V Saúde
 (Meu peso a cada envio; mapa da pressão quando fecha; escalas a cada resposta; sono por semana) e devolve o status da coluna D.

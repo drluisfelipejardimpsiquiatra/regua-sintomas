@@ -12,7 +12,8 @@
  *                               enquanto isso o status fica "⏳" e os sinais de alarme saem já em `alertas`;
  *   - Régua de sintomas, ansiedade, pânico, TOC (sem e= ou e=ansiedade|panico|toc) → "<escala> – dd-mm-aaaa.pdf";
  *   - Diário do sono (e=sono) → "Diário do sono – dd-mm-aaaa.pdf" a cada 7 noites (ou 7 dias da 1ª pendente).
- * Rumo Livre (e=dq*) e pré-ECT (e=prect) ficam com os painéis próprios: esta rotina não mexe nessas linhas.
+ *   - Avaliação pré-ECT (e=prect) → "Avaliação pré-ECT – sessão N – dd-mm-aaaa.pdf" a cada resposta (código ligado na Ficha de ECT);
+ * Rumo Livre (e=dq*) fica com o painel próprio: esta rotina não mexe nessas linhas.
  *
  * Uso: node registros.js entrada.json saida.json [--simular] [--hoje AAAA-MM-DD] [--prefixo=TESTE – ]
  *   entrada.json: { "linhas": [[carimbo, código, respostas, status], ...] (linha 1 = cabeçalho),
@@ -52,7 +53,7 @@ const regs = (ent.linhas || []).slice(1).map((l, i) => {
   return { linha: i + 2, recebido: carimbo((l || [])[0]), codigo: String((l || [])[1] || "").trim().toUpperCase(), kv, status: String((l || [])[3] || ""), txt };
 }).filter((r) => r.codigo && r.txt.startsWith("v1;"));
 const VINC = {}; (ent.vinculos || []).forEach((v) => { if (v && v.codigo && v.id) VINC[String(v.codigo).trim().toUpperCase()] = v; });
-const tipoDe = (r) => { const e = r.kv.e; if (e === "peso" || e === "pa" || e === "sono") return e; if (!e || ["ansiedade", "panico", "toc"].includes(e)) return "escala"; return null; };
+const tipoDe = (r) => { const e = r.kv.e; if (e === "peso" || e === "pa" || e === "sono") return e; if (e === "prect") return "prect"; if (!e || ["ansiedade", "panico", "toc"].includes(e)) return "escala"; return null; };
 const saida = { status: {}, anexos: [], alertas: [], semVinculo: [] };
 const feito = (r) => r.status.startsWith("✅") || r.status.startsWith("⛔");
 
@@ -221,6 +222,41 @@ ${rr.filter((r) => r.obs).slice(-6).map((r) => `<p class="obs">${dBR(r.d)}: “$
   return doc(E.nome, v, corpo, "Escala leiga de arrastar o dedo, respondida pelo paciente em casa; inspirada em instrumentos clínicos, sem validação própria. Use tendências, não valores isolados.");
 }
 
+/* ================= AVALIAÇÃO PRÉ-ECT (formulário do HNSF, página ect.html) ================= */
+const PRECT_Q = [["mm","Mudança de remédio ou de dose"],["md","Foi a algum médico"],["ho","Esteve em hospital"],["dp","Dor no peito",2],["dr","Dificuldade para respirar",2],
+  ["dc","Dores de cabeça"],["cv","Convulsão ou desmaio",2],["qd","Queda",1],["op","Outro problema de saúde"],["ex","Fez exame médico"],["me","Problema de memória"],
+  ["su","Pensamentos de se machucar ou de não querer viver",2],["ap","Perda de apetite"],["so","Dificuldade para dormir"],["co","Mudança de comportamento",1],["gr","Está ou pode estar grávida",2]];
+const PHQ_C = ["Pouco interesse ou prazer","Para baixo, sem esperança","Sono","Cansaço, pouca energia","Apetite","Sentir-se fracassado(a)","Concentração","Lentidão ou agitação","Pensar em morte ou em se ferir"];
+function lerPrect(r) {
+  const k = r.kv, sim = (k.sim || "").split(",").filter(Boolean), nao = (k.nao || "").split(",").filter(Boolean);
+  if (!sim.length && !nao.length) return null;
+  const phq = String(k.phq || "").split("").map((c) => (/[0-3]/.test(c) ? +c : null));
+  const tot = phq.length === 9 && phq.every((x) => x != null) ? phq.reduce((a, b) => a + b, 0) : null;
+  return { d: /^\d{4}-\d\d-\d\d$/.test(k.d || "") ? k.d : r.recebido, s: (k.s || "").replace(/\D/g, ""), qr: k.qr, sim, nao, jj: k.jj, phq, tot,
+    ur: k.ur, ul: k.ul, cmp: k.cmp, con: k.con, fam: dec(k.fam), ex: dec(k.ex), rm: dec(k.rm), al: dec(k.al), cx: dec(k.cx), tc: dec(k.tc) };
+}
+function sinaisPrect(x) {
+  const o = PRECT_Q.filter(([q, , g]) => g === 2 && x.sim.includes(q)).map(([, t]) => t);
+  if (x.phq[8] > 0) o.push(`PHQ-9 item 9 = ${x.phq[8]}`);
+  if (x.jj === "s") o.push("jejum incompleto");
+  return o;
+}
+function relPrect(v, x) {
+  const sinais = sinaisPrect(x);
+  const CMP = { me: "melhor", ig: "igual", pi: "pior" };
+  const linhaQ = ([q, t, g]) => { const s = x.sim.includes(q), n = x.nao.includes(q); return `<tr><td>${esc(t)}</td><td class="${s ? (g ? "alto" : "") : "ok"}">${s ? "Sim" : n ? "Não" : "—"}</td></tr>`; };
+  const corpo = `<div class="k"><div>Sessão<b>${esc(x.s || "—")}</b></div><div>Data<b>${dBR(x.d)}</b></div><div>Respondido por<b>${x.qr === "f" ? "familiar" : x.qr === "p" ? "paciente" : "—"}</b></div><div>PHQ-9<b>${x.tot != null ? x.tot + "/27" : "incompleto"}</b></div></div>
+${x.qr === "f" && x.fam ? `<p class="sub">Familiar/cuidador: ${esc(x.fam)}</p>` : ""}
+${sinais.length ? `<div class="box"><b>Atenção antes da sessão:</b> ${esc(sinais.join(" · "))}</div>` : ""}
+<h2>Jejum e remédios de hoje</h2><table><tr><td>Comeu ou bebeu fora do combinado</td><td class="${x.jj === "s" ? "alto" : "ok"}">${x.jj === "s" ? "Sim" : x.jj === "n" ? "Não" : "—"}</td></tr>
+<tr><td>Última refeição</td><td>${esc(x.ur || "—")}</td></tr><tr><td>Último líquido</td><td>${esc(x.ul || "—")}</td></tr><tr><td>Remédios tomados hoje de manhã</td><td>${esc(x.rm || "—")}</td></tr><tr><td>Alergia nova</td><td>${esc(x.al || "—")}</td></tr></table>
+<h2>Desde a última sessão</h2><table>${PRECT_Q.map(linhaQ).join("")}</table>${x.ex ? `<p class="obs">“${esc(x.ex)}”</p>` : ""}
+<h2>PHQ-9</h2><table>${PHQ_C.map((t, i) => `<tr><td>${i + 1}. ${esc(t)}</td><td class="${i === 8 && x.phq[i] > 0 ? "alto" : ""}">${x.phq[i] == null ? "—" : x.phq[i]}</td></tr>`).join("")}</table>
+<h2>Como se sente e pedidos à equipe</h2><table><tr><td>Em relação à última sessão</td><td>${esc(CMP[x.cmp] || "—")}</td></tr>${x.cx ? `<tr><td>O que mudou</td><td>${esc(x.cx)}</td></tr>` : ""}
+<tr><td>Quer conversar com o psiquiatra ou a enfermagem antes</td><td class="${x.con === "s" ? "alto" : ""}">${x.con === "s" ? "Sim" : x.con === "n" ? "Não" : "—"}</td></tr>${x.tc ? `<tr><td>Sobre</td><td>${esc(x.tc)}</td></tr>` : ""}</table>`;
+  return { html: doc("Avaliação pré-ECT", v, corpo, "Respostas enviadas pelo link pessoal de avaliação pré-ECT (formulário do HNSF), no dia da sessão. Os sinais de atenção seguem as perguntas do formulário."), sinais };
+}
+
 /* ================= processamento ================= */
 const porCod = {}; regs.forEach((r) => { const t = tipoDe(r); if (t) (porCod[r.codigo] = porCod[r.codigo] || []).push(Object.assign(r, { tipo: t })); });
 for (const codigo of Object.keys(porCod)) {
@@ -263,6 +299,13 @@ for (const codigo of Object.keys(porCod)) {
       marca(pend.map((x) => x.r), ok);
       saida.alertas.push({ paciente: v.nome, app: "Mapa da pressão", resumo: `média ${rel.r.ps}/${rel.r.pd} (manhã ${rel.r.ms}/${rel.r.md}, noite ${rel.r.ns}/${rel.r.nd}), ${rel.r.completos}/5 dias${rel.r.ps >= 130 || rel.r.pd >= 80 ? " · ACIMA de 130/80" : ""}` });
     });
+  }
+
+  // --- avaliação pré-ECT: um PDF por resposta
+  for (const r of novos.filter((r) => r.tipo === "prect")) {
+    const x = lerPrect(r); if (!x) { marca([r], "⛔ resposta incompleta"); continue; }
+    if (!r.status) { const si = sinaisPrect(x); if (si.length) saida.alertas.push({ paciente: v.nome, app: "Avaliação pré-ECT", urgente: true, data: x.d, sinais: si }); }
+    tenta([r], () => { enviar(v.id, `Avaliação pré-ECT${x.s ? " – sessão " + x.s : ""} – ${arq(x.d)}.pdf`, relPrect(v, x).html); marca([r], ok); });
   }
 
   // --- escalas
