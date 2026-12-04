@@ -13,8 +13,7 @@
 <style>
 /* Avaliação pré-ECT · página do paciente ou do familiar (formulário do HNSF, respondido no celular antes de cada sessão).
    Tema Oliva da marca (marca.css). Uma coluna: aviso de preparo → quem responde → “desde a última sessão” (sim/não) → jejum e remédios
-   → como se sente → precisa conversar → enviar. A resposta vai para o formulário do consultório. A única coisa guardada no aparelho (localStorage, por código do paciente) é a
-   lista de remédios enviada na última sessão, oferecida como sugestão na próxima: costuma ser a mesma. */
+   → como se sente → precisa conversar → enviar. A resposta vai para o formulário do consultório; nada fica guardado nesta página. */
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-body);-webkit-font-smoothing:antialiased}
@@ -59,11 +58,6 @@ textarea{min-height:78px;resize:vertical}
 .modelo{background:var(--accent);color:var(--on-accent);border-radius:14px;padding:14px 16px;margin:12px 0;font-size:16px;line-height:1.5}
 .modelo b{font-weight:800}
 .send.demo{background:var(--track);color:var(--soft)}
-.sug{background:var(--brand-soft);border-radius:12px;padding:10px 12px;margin-bottom:8px;font-size:14px;line-height:1.45}
-.sug .opt{margin-top:6px}
-.sug .opt button{font-size:14px;min-height:40px;min-width:0;text-align:left}
-.sug .mesmos{background:var(--card);border:2px solid var(--accent);color:var(--ink);font-weight:800}
-.sug [data-rm][aria-pressed="true"]::before{content:"✓ "}
 .rod{color:var(--on-bg-soft);font-size:12.5px;text-align:center;margin-top:18px;line-height:1.5}
 @media (max-width:380px){.q{grid-template-columns:1fr}.g2{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -124,7 +118,6 @@ textarea{min-height:78px;resize:vertical}
         <div><label class="f" for="ul">Último líquido (hora)</label><input type="time" id="ul"></div>
       </div>
       <label class="f" for="rm">Quais remédios tomou hoje de manhã?</label>
-      <div class="sug" id="sug" hidden></div>
       <textarea id="rm" maxlength="400" placeholder="Nome e dose. Se não tomou nenhum, escreva “nenhum”."></textarea>
       <label class="f" for="al">Alguma alergia nova? (deixe em branco se não)</label>
       <input type="text" id="al" maxlength="120" autocomplete="off">
@@ -244,45 +237,11 @@ $("send").onclick = async () => {
   $("send").disabled = true; $("send").textContent = "Enviando…";
   try {
     await fetch(FORM, { method: "POST", mode: "no-cors", body: fd });
-    guardarUltimo(); $("form").hidden = true; $("ok").hidden = false; riscoAgora($("avisoFim")); window.scrollTo(0, 0);
+    $("form").hidden = true; $("ok").hidden = false; riscoAgora($("avisoFim")); window.scrollTo(0, 0);
   } catch (e) {
     $("falta").hidden = false; $("falta").textContent = "Não foi possível enviar. Confira a internet e tente de novo; se não der, mande as respostas para a secretária pelo WhatsApp.";
   } finally { $("send").disabled = false; $("send").textContent = DEMO ? "Modelo: não envia" : "Enviar respostas"; }
 };
-/* Sugestão dos remédios da última sessão: guardados neste aparelho a cada envio, por código do paciente. */
-const K_RM = "ect.rm." + cod;
-const itensRm = t => String(t || "").split(/[\n;,]+/).map(x => x.trim()).filter(Boolean);
-const chave = x => x.toLowerCase().replace(/\s+/g, " ");
-function lerUltimo(){ try { const o = JSON.parse(localStorage.getItem(K_RM) || "null"); return o && o.rm ? o : null; } catch (e) { return null; } }
-function guardarUltimo(){
-  const t = $("rm").value.trim();
-  if (DEMO || !t || /^nenhum\.?$/i.test(t)) return;
-  try { localStorage.setItem(K_RM, JSON.stringify({ rm: t, s: sess, d: dia || new Date().toISOString().slice(0, 10) })); } catch (e) {}
-}
-function montarSugestao(){
-  const u = DEMO ? null : lerUltimo(), box = $("sug");
-  if (!u) { box.hidden = true; return; }
-  const itens = itensRm(u.rm);
-  if (!itens.length) { box.hidden = true; return; }
-  const quando = u.d ? ` (${u.s ? "sessão " + u.s + ", " : ""}${u.d.slice(8,10)}/${u.d.slice(5,7)})` : "";
-  box.hidden = false;
-  box.innerHTML = `<b>Na última vez${quando} você informou:</b> toque para incluir; confira nome e dose de hoje.
-    <div class="opt"><button type="button" class="mesmos" id="rmTodos">Tomei os mesmos</button>${itens.map((x, i) => `<button type="button" data-rm="${i}" aria-pressed="false"></button>`).join("")}</div>`;
-  box.querySelectorAll("[data-rm]").forEach(b => b.textContent = itens[+b.dataset.rm]);
-  const atual = () => itensRm($("rm").value);
-  const marcar = () => { const tem = new Set(atual().map(chave)); box.querySelectorAll("[data-rm]").forEach(b => b.setAttribute("aria-pressed", String(tem.has(chave(itens[+b.dataset.rm]))))); };
-  const gravar = lista => { $("rm").value = lista.join(", "); marcar(); };
-  box.addEventListener("click", e => {
-    e.stopPropagation();
-    if (e.target.id === "rmTodos") { const extra = atual().filter(y => !/^nenhum\.?$/i.test(y) && !itens.some(x => chave(x) === chave(y))); gravar(itens.concat(extra)); return; }
-    const b = e.target.closest("[data-rm]"); if (!b) return;
-    const x = itens[+b.dataset.rm], l = atual().filter(y => !/^nenhum\.?$/i.test(y));
-    gravar(l.some(y => chave(y) === chave(x)) ? l.filter(y => chave(y) !== chave(x)) : l.concat(x));
-  });
-  $("rm").addEventListener("input", marcar);
-}
-montarSugestao();
-
 $("denovo").onclick = () => { $("ok").hidden = true; $("form").hidden = false; window.scrollTo(0, 0); };
 </script>
 </body>
