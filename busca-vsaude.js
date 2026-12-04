@@ -151,7 +151,7 @@ const BuscaVS = (() => {
         try { const l = await op.direto(t); if (eu !== seq) return; if (l && l.length) { lista(l.slice(0, max).map((x) => ({ ...x, cpf: dig(x.cpf), telefone: dig(x.telefone) })), rodapeBase); ligaPedir(t); return; } } catch (e) {}
       }
       if (eu !== seq) return;
-      msg(`<div style="font-size:13px">Ninguém encontrado com “${esc(t)}”${idx ? " na lista do vSaúde" : ""}. Tente outra parte do nome, o CPF ou o final do telefone.</div>${idx ? "" : `<div style="font-size:12px;opacity:.75;margin-top:4px">A lista de pacientes ainda não chegou a este app (ela é atualizada pela rotina automática).</div>`}${botaoPedir(t)}`);
+      msg(`<div style="font-size:13px">Ninguém encontrado com “${esc(t)}”${idx ? " na lista do vSaúde" : ""}. Tente outra parte do nome, o CPF ou o final do telefone.</div>${idx ? "" : `<div style="font-size:12px;opacity:.75;margin-top:4px">A lista de pacientes do vSaúde não carregou neste app${estado.erro === "vazio" ? " (ela ainda não foi gravada aqui pela rotina automática)" : estado.erro ? ` (erro: ${esc(estado.erro)})` : ""}. Tecle Buscar de novo em instantes.</div>`}${botaoPedir(t)}`);
       ligaPedir(t);
     }
     op.input.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => rodar(false), 220); });
@@ -161,12 +161,35 @@ const BuscaVS = (() => {
     return { rodar, recarregar: () => { base = null; return garante(); } };
   }
   // lê os documentos c00, c01… de uma coleção do banco do app e devolve {linhas, em}
+  // lê os documentos c00, c01… de uma coleção do banco do app e devolve {linhas, em}.
+  // Lê documento por documento (cada um < 256 KB): a leitura da coleção inteira de uma vez pode
+  // voltar incompleta ou com uma cópia antiga quando a coleção é grande.
+  const estado = { erro: "" };
+  const umDoc = async (ref) => { for (let t = 0; ; t++) { try { return await ref.get(); } catch (e) { if (t >= 2 || (e && e.code === "invalid_argument")) throw e; await new Promise((r) => setTimeout(r, 400 + Math.random() * 600 * (t + 1))); } } };
+  async function lerDocs(colecao) {
+    const docs = [];
+    const c0 = await umDoc(colecao.doc("c00"));
+    if (c0 && c0.exists) {
+      const x0 = c0.data() || {}; docs.push({ id: "c00", data: () => x0 });
+      const n = Math.max(1, Math.min(99, +x0.partes || 1));
+      const resto = await Promise.all(Array.from({ length: n - 1 }, (_, i) => umDoc(colecao.doc("c" + String(i + 1).padStart(2, "0")))));
+      resto.forEach((d) => { if (d && d.exists) { const x = d.data() || {}; docs.push({ id: d.id, data: () => x }); } });
+      if (docs.length === n) return docs;
+    }
+    try { const snap = await colecao.get(); const ja = new Set(docs.map((d) => d.id)); snap.docs.forEach((d) => { if (!ja.has(d.id)) docs.push(d); }); } catch (e) { if (!docs.length) throw e; }
+    return docs;
+  }
+  // devolve algo com .docs, no formato de um QuerySnapshot (para os carregadores antigos dos apps)
+  async function lerSnap(colecao) {
+    try { const docs = await lerDocs(colecao); estado.erro = docs.length ? "" : "vazio"; return { docs }; }
+    catch (e) { estado.erro = (e && (e.code || e.name)) || "erro"; throw e; }
+  }
   async function lerIndice(colecao) {
-    const snap = await colecao.get(); const linhas = []; let em = 0;
-    snap.docs.forEach((d) => { if (!/^c\d+$/.test(d.id)) return; const x = d.data() || {}; (x.p || []).forEach((r) => linhas.push(r)); em = Math.max(em, +new Date(x.atualizadoEm || 0) || 0); });
+    const { docs } = await lerSnap(colecao); const linhas = []; let em = 0;
+    docs.forEach((d) => { if (!/^c\d+$/.test(d.id)) return; const x = d.data() || {}; (x.p || []).forEach((r) => linhas.push(r)); em = Math.max(em, +new Date(x.atualizadoEm || 0) || 0); });
     return { linhas, em };
   }
-  return { buscar, preparar, ligar, lerIndice, toks, detalhe, cpfMask, fone, dBR };
+  return { buscar, preparar, ligar, lerIndice, lerSnap, estado, toks, detalhe, cpfMask, fone, dBR };
 })();
 /* BuscaVS v2 fim */
 if (typeof module !== "undefined") module.exports = BuscaVS;
