@@ -151,7 +151,7 @@ const BuscaVS = (() => {
         try { const l = await op.direto(t); if (eu !== seq) return; if (l && l.length) { lista(l.slice(0, max).map((x) => ({ ...x, cpf: dig(x.cpf), telefone: dig(x.telefone) })), rodapeBase); ligaPedir(t); return; } } catch (e) {}
       }
       if (eu !== seq) return;
-      msg(`<div style="font-size:13px">Ninguém encontrado com “${esc(t)}”${idx ? " na lista do vSaúde" : ""}. Tente outra parte do nome, o CPF ou o final do telefone.</div>${idx ? "" : `<div style="font-size:12px;opacity:.75;margin-top:4px">A lista de pacientes do vSaúde não carregou neste app${estado.erro === "vazio" ? " (ela ainda não foi gravada aqui pela rotina automática)" : estado.erro ? ` (erro: ${esc(estado.erro)})` : ""}. Tecle Buscar de novo em instantes.</div>`}${botaoPedir(t)}`);
+      msg(`<div style="font-size:13px">Ninguém encontrado com “${esc(t)}”${idx ? " na lista do vSaúde" : ""}. Tente outra parte do nome, o CPF ou o final do telefone.</div>${idx ? "" : `<div style="font-size:12px;opacity:.75;margin-top:4px">A lista de pacientes do vSaúde não carregou neste app${estado.erro === "vazio" ? " (ela ainda não foi gravada aqui pela rotina automática)" : estado.erro ? ` (erro: ${esc(estado.erro)})` : ""}. Tecle Buscar de novo em instantes.</div><div style="font-size:11px;opacity:.5;margin-top:2px">diagnóstico: ${esc(estado.erro || "sem erro")} · partes lidas ${estado.partes ?? "nenhuma"} · busca v3</div>`}${botaoPedir(t)}`);
       ligaPedir(t);
     }
     op.input.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => rodar(false), 220); });
@@ -181,7 +181,7 @@ const BuscaVS = (() => {
   }
   // devolve algo com .docs, no formato de um QuerySnapshot (para os carregadores antigos dos apps)
   async function lerSnap(colecao) {
-    try { const docs = await lerDocs(colecao); estado.erro = docs.length ? "" : "vazio"; return { docs }; }
+    try { const docs = await lerDocs(colecao); estado.partes = docs.length; estado.erro = docs.length ? "" : "vazio"; return { docs }; }
     catch (e) { estado.erro = (e && (e.code || e.name)) || "erro"; throw e; }
   }
   async function lerIndice(colecao) {
