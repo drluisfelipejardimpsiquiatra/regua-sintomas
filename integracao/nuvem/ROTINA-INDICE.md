@@ -24,6 +24,7 @@ Os apps antigos leem as 7 primeiras colunas; os novos usam as 9.
 | Rumo Livre · EDpcnp4jeZ8jvy3pxSLiok | data/users/me/rumo/indice | data/users/me/rumo/buscas |
 | Monitor de Peso · Q52YEmjLCTgEvgeamHoB6J | data/users/me/peso/indice | data/users/me/peso/buscas |
 | Régua de Sintomas · RTURZsSw67VjjJ2u2yzN7q | data/users/me/regua/indice | data/users/me/regua/buscas |
+| Psicoeducação · W7TSpMQjsmkWbo44Y287ac | data/users/me/psi/indice | data/users/me/psi/buscas |
 
 A tarefa agendada "Mural de receitas · vSaúde" roda o índice (passo 4d do prompt) e grava nas seis coleções.
 Teste local: `NODE_USE_ENV_PROXY=1 node integracao/nuvem/indice-pacientes.mjs /tmp/idx --anterior <pasta com c00.json…> --buscas buscas.json`.
