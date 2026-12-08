@@ -17,9 +17,10 @@
     m=0  → acompanhamento sem medicação emagrecedora (mostra hábitos, compulsão, sono)
     aba=hoje|peso|caneta|aprender|pa → aba inicial
     p=w025|w05|w1|w17|w24|o05|o1 e mg=2.4 → caneta de semaglutida e dose (mostra a aba Caneta)
-    p=x  → outra caneta semanal (mostra a aplicação de sexta, sem a aba de cliques)
+    p=x  → outra caneta semanal (mostra o dia da aplicação, sem a aba de cliques)
+    ap=0..6 → dia da aplicação (0 = domingo … 6 = sábado); padrão 4 = quinta-feira
     pi=kg, di=AAAA-MM-DD → peso e data do início · meta=15 → meta de perda em % (padrão 15) · a=altura em cm
-  Rotina: pesagem na quarta-feira, aplicação na sexta-feira.
+  Rotina: pesagem na quarta-feira, aplicação na quinta-feira (ou no dia do parâmetro ap).
   Envio: mesmo Google Forms dos outros apps (código + texto "v1;e=peso;..." ou "v1;e=pa;...").
     Campos novos, só acrescentados: sem (kg/semana), plato (semanas seguidas com perda < 0,5 kg), meta, pi, pen, mg, apl, hab.
   O histórico dos gráficos fica só neste aparelho (localStorage).
@@ -184,7 +185,7 @@ body.semMed .soMed{display:none!important}
     <button class="btn" id="hCta" type="button" hidden style="margin-top:0"></button>
     <div class="duo">
       <button class="evt" id="hPes" type="button"><div class="t">Pesagem · quarta</div><div class="n" id="hPesN">—</div><div class="s" id="hPesS"></div></button>
-      <button class="evt" id="hApl" type="button" hidden><div class="t">Aplicação · sexta</div><div class="n" id="hAplN">—</div><div class="s" id="hAplS"></div></button>
+      <button class="evt" id="hApl" type="button" hidden><div class="t">Aplicação · <span class="dApl">quinta</span></div><div class="n" id="hAplN">—</div><div class="s" id="hAplS"></div></button>
       <div class="evt" id="hSemana" hidden style="cursor:default"><div class="t">Semana</div><div class="n" id="hSemN">—</div><div class="s" id="hSemS"></div></div>
     </div>
 
@@ -200,7 +201,7 @@ body.semMed .soMed{display:none!important}
 
     <section class="card">
       <h2>Lembrete no celular</h2>
-      <div class="sub">Coloca na agenda do celular um aviso toda quarta (pesar)<span id="icsSexta"> e toda sexta (aplicar)</span>, repetindo todas as semanas.</div>
+      <div class="sub">Coloca na agenda do celular um aviso toda quarta (pesar)<span id="icsSexta"> e <span class="dToda">toda quinta</span> (aplicar)</span>, repetindo todas as semanas.</div>
       <button class="btn sec" id="ics" type="button">Adicionar à agenda do celular</button>
     </section>
   </section>
@@ -424,9 +425,9 @@ body.semMed .soMed{display:none!important}
       <h2>Lembre sempre</h2>
       <div class="info"><ul>
         <li><b>Agulha nova</b> em cada aplicação. Na primeira vez de cada caneta, faça o teste de fluxo (o símbolo da gota).</li>
-        <li><b>Sexta-feira</b>, uma vez por semana, no horário que for melhor para você.</li>
+        <li><b class="dTodaF">Toda quinta-feira</b>, uma vez por semana, no horário que for melhor para você.</li>
         <li>Use <b>só o número de cliques combinado na consulta</b>. Mudou de caneta? Os cliques podem mudar: confira antes.</li>
-        <li><b>Esqueceu a de sexta?</b> Aplique assim que lembrar, até terça. Se já for quarta ou quinta, pule e aplique na sexta. Nunca aplique duas doses na mesma semana.</li>
+        <li><b>Esqueceu a aplicação?</b> Aplique assim que lembrar, até <span class="dLim">segunda</span>. Se já for <span class="dPula">terça ou quarta</span>, pule e aplique <span class="dNa">na quinta</span>, no dia de sempre. Nunca aplique duas doses na mesma semana.</li>
         <li>Ficou <b>2 semanas ou mais</b> sem aplicar? Fale com o consultório antes de voltar: pode ser preciso recomeçar com uma dose menor.</li>
         <li>Caneta em uso: até 30 °C, longe do sol, por até 6 semanas. Canetas novas: na geladeira (2 a 8 °C), nunca no congelador.</li>
       </ul></div>
@@ -448,8 +449,8 @@ body.semMed .soMed{display:none!important}
     <section class="card aprende">
       <h2>Para entender o tratamento</h2>
       <details>
-        <summary>Por que pesar na quarta<span class="soMed"> e aplicar na sexta</span>?</summary>
-        <div class="info">Pesar <b>sempre no mesmo dia</b>, ao acordar, em jejum, depois de ir ao banheiro e com pouca roupa, deixa uma semana comparável à outra. O peso varia até 1 a 2 kg de um dia para o outro (água, sal, intestino, menstruação). Por isso, compare semana com semana, nunca dia com dia.<span class="soMed"><br><br>A <b>aplicação na sexta</b> fica longe da pesagem: os dias de mais enjoo, que costumam ser os 2 ou 3 primeiros após a aplicação, não atrapalham a rotina da semana.</span></div>
+        <summary><span>Por que pesar na quarta<span class="soMed"> e aplicar <span class="dNa">na quinta</span></span>?</span></summary>
+        <div class="info">Pesar <b>sempre no mesmo dia</b>, ao acordar, em jejum, depois de ir ao banheiro e com pouca roupa, deixa uma semana comparável à outra. O peso varia até 1 a 2 kg de um dia para o outro (água, sal, intestino, menstruação). Por isso, compare semana com semana, nunca dia com dia.<span class="soMed"><br><br><span id="aplTxt"></span></span></div>
       </details>
       <details>
         <summary>Quanto devo perder por semana?</summary>
@@ -621,14 +622,19 @@ const PENS = {
 const numP = (k, lo, hi) => { const v = Number(String(Q.get(k) || "").replace(",", ".")); return isFinite(v) && v >= lo && v <= hi ? v : null; };
 const PENID = (Q.get("p") || "").trim();
 const PEN = PENS[PENID] || null;                         // semaglutida com cliques
-const SEMANAL = !!PEN || PENID === "x";                  // aplicação semanal (sexta)
+const SEMANAL = !!PEN || PENID === "x";                  // aplicação semanal
 const MG = PEN ? numP("mg", 0.05, 7.2) : null;
 const PI = numP("pi", 30, 350);
 const DI = /^\d{4}-\d{2}-\d{2}$/.test(Q.get("di") || "") ? Q.get("di") : null;
 const META = numP("meta", 3, 40) || 15;
 const ALT_P = numP("a", 120, 230);
-const DIA_PESO = 3, DIA_APL = 5;                          // quarta e sexta
 const SEMANA = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+const DIA_PESO = 3;                                       // pesagem: quarta
+const DIA_APL = /^[0-6]$/.test(Q.get("ap") || "") ? +Q.get("ap") : 4;   // aplicação: quinta, salvo outro dia no link
+const DA = SEMANA[DIA_APL], FDS = DIA_APL === 0 || DIA_APL === 6;
+const NA_DIA = (FDS ? "no " : "na ") + DA, TODA = (FDS ? "todo " : "toda ") + DA, TODA_F = TODA + (FDS ? "" : "-feira"), DO_DIA = (FDS ? "do " : "da ") + DA;
+const LIM = SEMANA[(DIA_APL + 4) % 7], PULA = SEMANA[(DIA_APL + 5) % 7] + " ou " + SEMANA[(DIA_APL + 6) % 7];
+const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const hojeISO = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
 const somaDias = (iso, n) => { const d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
 const br = (n, d = 1) => n == null || isNaN(n) ? "—" : n.toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -749,7 +755,7 @@ function guia(E, curto) {
     txt: "Exatamente o ritmo esperado (0,5 a 1 kg por semana). Continue assim: é esse ritmo que preserva o músculo e se mantém no longo prazo.", itens: curto ? [] : ["Mantenha a proteína e a água.", "Exercício de força segura o músculo enquanto a gordura vai embora."] };
   const ganhou = rt.sem > 0.2;
   const base_ = ["Pesei do mesmo jeito? Quarta, ao acordar, em jejum, depois do banheiro.", "Meça a cintura: às vezes ela diminui mesmo quando o peso para.", "Beliscos, bebidas com açúcar, álcool e fim de semana: o que voltou sem perceber?", "Proteína em toda refeição e força 2 vezes na semana mantêm o gasto do corpo.", "Sono ruim aumenta a fome no dia seguinte.", "Não aumente a dose por conta própria."];
-  if (SEMANAL) base_.splice(2, 0, "Apliquei na sexta, com o número certo de cliques?");
+  if (SEMANAL) base_.splice(2, 0, `Apliquei ${NA_DIA}, com o número certo de cliques?`);
   if (E.plato >= 2 && semanas >= 4) return { tag: E.plato + " semanas de platô", cls: "bad", tit: ganhou ? `Subiu ${v} na semana` : `Perdeu ${rt.sem < 0 ? v : "0 kg"} por semana`,
     txt: `São ${E.plato} semanas seguidas abaixo de 0,5 kg por semana. O Dr. Luis Felipe recebe um aviso junto com esta pesagem e vai avaliar com você se é preciso ajustar alguma coisa. Até lá:`, itens: base_ };
   return { tag: "platô nesta semana", cls: "mid", tit: ganhou ? `Subiu ${v} na semana` : `Perdeu ${rt.sem < 0 ? v : "0 kg"} nesta semana`,
@@ -840,9 +846,9 @@ function renderHoje() {
     ea.className = "evt";
     if (apl) { ea.classList.add("ok"); $("hAplN").textContent = "✓"; $("hAplS").textContent = `aplicada em ${dBR(apl.d)} · próxima em ${fS} dia${fS > 1 ? "s" : ""}`; }
     else if (dow === DIA_APL) { ea.classList.add("hoje"); $("hAplN").innerHTML = cl ? cl + "<small> cliques</small>" : "Hoje"; $("hAplS").textContent = "dia de aplicar · toque aqui"; }
-    else if (!(H.apl || []).length) { $("hAplN").innerHTML = ((DIA_APL - dow + 7) % 7) + "<small> dias</small>"; $("hAplS").textContent = `sexta ${dBR(somaDias(hoje, (DIA_APL - dow + 7) % 7))}${cl ? " · " + cl + " cliques" : ""}`; }
-    else if (atraso <= 4) { ea.classList.add("atr"); $("hAplN").textContent = "Aplique"; $("hAplS").textContent = "esqueceu a de sexta? Aplique hoje (vale até terça) e volte à sexta"; }
-    else { $("hAplN").innerHTML = fS + `<small> dia${fS > 1 ? "s" : ""}</small>`; $("hAplS").textContent = "esqueceu a de sexta? Agora pule: aplique na próxima sexta, sem dobrar"; }
+    else if (!(H.apl || []).length) { $("hAplN").innerHTML = ((DIA_APL - dow + 7) % 7) + "<small> dias</small>"; $("hAplS").textContent = `${DA} ${dBR(somaDias(hoje, (DIA_APL - dow + 7) % 7))}${cl ? " · " + cl + " cliques" : ""}`; }
+    else if (atraso <= 4) { ea.classList.add("atr"); $("hAplN").textContent = "Aplique"; $("hAplS").textContent = `esqueceu a ${DO_DIA}? Aplique hoje (vale até ${LIM}) e volte ao dia de sempre`; }
+    else { $("hAplN").innerHTML = fS + `<small> dia${fS > 1 ? "s" : ""}</small>`; $("hAplS").textContent = `esqueceu a ${DO_DIA}? Agora pule: aplique ${NA_DIA} que vem, sem dobrar`; }
   } else {
     const sem = E.r.length; $("hSemN").textContent = sem; $("hSemS").textContent = sem === 1 ? "pesagem registrada" : "pesagens registradas";
   }
@@ -867,7 +873,7 @@ function renderCaneta() {
   const cl = cliques();
   $("cPen").textContent = PEN.nome;
   $("cN").textContent = cl ?? "—";
-  $("cDose").innerHTML = MG ? `= <b>${br(MG, MG * 100 % 10 ? 2 : 1)} mg</b> por semana · ${br(cl / 100, 2)} mL · toda sexta-feira` : "Confirme a sua dose com o consultório.";
+  $("cDose").innerHTML = MG ? `= <b>${br(MG, MG * 100 % 10 ? 2 : 1)} mg</b> por semana · ${br(cl / 100, 2)} mL · ${TODA_F}` : "Confirme a sua dose com o consultório.";
   const real = cl * PEN.conc * 0.01;
   $("cAviso").hidden = !(MG && Math.abs(real - MG) > 0.02);
   $("cAviso").innerHTML = `Com esta caneta, ${cl} cliques dão ${br(real, 2)} mg. Confira com o consultório se esta é a caneta certa para a sua dose.`;
@@ -879,7 +885,7 @@ function renderCaneta() {
   $("cPerg").hidden = sabe;
   $("cRende").textContent = rende ?? "—"; $("cUsei").textContent = usei ?? "?"; $("cRestam").textContent = rende != null && sabe ? Math.max(0, rende - usei) : "—";
   if (!sabe) { $("cRestTxt").innerHTML = ""; } else
-  $("cRestTxt").innerHTML = rende == null ? "" : rende - usei <= 0 ? "<b>Esta caneta acabou.</b> Use uma caneta nova na próxima sexta e toque em “Comecei uma caneta nova”." : rende - usei === 1 ? "<b>Última aplicação desta caneta.</b> Garanta a próxima caneta antes de sexta." : `Estimativa pela dose: a caneta tem cerca de ${br(PEN.total, 1)} mg, e o teste de fluxo gasta um pouco. Toque em “Comecei uma caneta nova” sempre que trocar.`;
+  $("cRestTxt").innerHTML = rende == null ? "" : rende - usei <= 0 ? "<b>Esta caneta acabou.</b> Use uma caneta nova " + NA_DIA + " que vem e toque em “Comecei uma caneta nova”." : rende - usei === 1 ? "<b>Última aplicação desta caneta.</b> Garanta a próxima caneta antes " + DO_DIA + "." : `Estimativa pela dose: a caneta tem cerca de ${br(PEN.total, 1)} mg, e o teste de fluxo gasta um pouco. Toque em “Comecei uma caneta nova” sempre que trocar.`;
   const ap = (H.apl || []).slice(-1)[0], LOC = { be: "barriga esq.", bd: "barriga dir.", ce: "coxa esq.", cd: "coxa dir.", ae: "braço esq.", ad: "braço dir." };
   const ordem = ["be", "bd", "ce", "cd", "ae", "ad"];
   if (!escolha.cLoc) define("cLoc", ap && ap.loc ? ordem[(ordem.indexOf(ap.loc) + 1) % ordem.length] : "be");
@@ -911,7 +917,7 @@ function demoCaneta() {
 const QUIZ = [
   { p: "O peso ficou igual nesta semana. O que fazer?", o: ["Aumentar a dose por conta própria", "Conferir pesagem, cintura, beliscos, proteína e sono", "Parar o remédio"], c: 1, e: "Isso mesmo: uma semana de platô é comum. Ajuste de dose só com o médico; ele é avisado se o platô passar de 2 semanas." },
   { p: "Qual é o ritmo de perda esperado?", o: ["De 0,5 a 1 kg por semana", "3 kg por semana", "Quanto mais rápido, melhor"], c: 0, e: "Certo. Muito mais rápido que isso costuma levar músculo junto." },
-  { p: "Esqueci a aplicação de sexta e lembrei no domingo.", o: ["Aplico no domingo e volto à sexta", "Aplico duas doses na sexta", "Espero duas semanas"], c: 0, e: "Certo: até terça, aplique assim que lembrar. Quarta ou quinta, pule. Nunca dobre a dose." },
+  { p: `Esqueci a aplicação ${DO_DIA} e lembrei 2 dias depois.`, o: ["Aplico hoje e volto ao dia de sempre", "Aplico duas doses no dia de sempre", "Espero duas semanas"], c: 0, e: `Certo: até ${LIM}, aplique assim que lembrar. Se já for ${PULA}, pule. Nunca dobre a dose.` },
 ];
 function quiz() {
   const Qz = SEMANAL ? QUIZ : QUIZ.slice(0, 2);
@@ -1147,6 +1153,15 @@ if (!/^[A-Za-z0-9]{6,16}$/.test(cod)) {
   if (tratIni) define("trat", tratIni);
   document.querySelector('#tabs [data-t="caneta"]').hidden = !PEN;
   $("icsSexta").hidden = !SEMANAL;
+  document.querySelectorAll(".dApl").forEach((e) => e.textContent = DA);
+  document.querySelectorAll(".dNa").forEach((e) => e.textContent = NA_DIA);
+  document.querySelectorAll(".dToda").forEach((e) => e.textContent = TODA);
+  document.querySelectorAll(".dTodaF").forEach((e) => e.textContent = cap(TODA_F));
+  document.querySelectorAll(".dLim").forEach((e) => e.textContent = LIM);
+  document.querySelectorAll(".dPula").forEach((e) => e.textContent = PULA);
+  $("aplTxt").innerHTML = DIA_APL === 4
+    ? "Com a <b>aplicação na quinta</b>, a pesagem de quarta cai na véspera da dose: é o ponto mais estável da semana. E o Dr. Luis Felipe recebe os seus números a tempo de orientar a aplicação do dia seguinte, se for preciso mudar algo."
+    : `A <b>aplicação ${NA_DIA}</b> é o dia combinado com o Dr. Luis Felipe. O que mais importa é manter sempre o mesmo dia da semana.`;
   if (!PEN && !SEMANAL) $("aVideo").hidden = true;
   if (!SEMANAL && m !== "1" && H.trat !== "med") document.body.classList.add("semMed");
   mostraTrat(); desenha(); renderCaneta(); quiz();
