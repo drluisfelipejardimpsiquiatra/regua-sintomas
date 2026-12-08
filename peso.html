@@ -379,6 +379,15 @@ body.semMed .soMed{display:none!important}
       <div class="cl-big"><b id="cN">—</b><span>cliques</span></div>
       <div class="sub" id="cDose"></div>
       <div class="alert" id="cAviso" hidden></div>
+      <div class="info" id="cDemo" hidden style="text-align:left">
+        <b>Demonstração:</b> escolha a caneta e a dose para mostrar ao paciente.
+        <select id="dPen" style="width:100%;font:16px var(--f-body);padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--field);color:var(--ink);margin-top:8px"></select>
+        <div class="grid2" style="margin-top:8px;align-items:end">
+          <div><label for="dMg" style="margin:0 0 4px;font-size:14px">Dose (mg)</label><input type="text" id="dMg" inputmode="decimal" placeholder="ex.: 1,7"></div>
+          <button class="btn" id="dOk" type="button" style="margin:0">Mostrar</button>
+        </div>
+        <div class="sub" id="dMsg"></div>
+      </div>
     </section>
 
     <section class="card center">
@@ -634,7 +643,9 @@ function gravarHist(h) { try { localStorage.setItem(KEY, JSON.stringify(h)); } c
 let H = lerHist(); H.regs = H.regs || [];
 H.pa = H.pa || { ses: [], ant: [] };
 
+const DEMO = cod === "DEMONSTRA";
 async function envia(partes) {
+  if (DEMO) return;                                       // demonstração: nada vai para a planilha
   const fd = new URLSearchParams(); fd.set(E_COD, cod); fd.set(E_RESP, partes.join(";"));
   await fetch(FORM, { method: "POST", mode: "no-cors", body: fd });
 }
@@ -881,6 +892,21 @@ function tapAtualiza() {
   $("cSeg").hidden = tapN !== cl || !cl;
 }
 
+/* ---------- demonstração: trocar caneta e dose ---------- */
+function demoCaneta() {
+  $("cDemo").hidden = false;
+  $("dPen").innerHTML = Object.entries(PENS).map(([k, v]) => `<option value="${k}"${k === PENID ? " selected" : ""}>${v.nome} · ${br(v.conc, 2)} mg/mL</option>`).join("");
+  if (MG) $("dMg").value = String(MG).replace(".", ",");
+  $("dOk").onclick = () => {
+    const k = $("dPen").value, pen = PENS[k], mg = Number($("dMg").value.trim().replace(",", "."));
+    if (!(mg > 0)) { $("dMsg").textContent = "Informe a dose em mg, como 1,7."; return; }
+    const cl = Math.round(mg / (pen.conc * 0.01));
+    if (cl > pen.max) { $("dMsg").textContent = `Essa dose não cabe numa aplicação desta caneta (máximo ${pen.max} cliques = ${br(pen.max * pen.conc * 0.01, 2)} mg).`; return; }
+    const u = new URL(location.href); u.searchParams.set("p", k); u.searchParams.set("mg", String(mg)); u.searchParams.set("aba", "caneta");
+    location.replace(u.toString());
+  };
+}
+
 /* ---------- APRENDER: teste rápido ---------- */
 const QUIZ = [
   { p: "O peso ficou igual nesta semana. O que fazer?", o: ["Aumentar a dose por conta própria", "Conferir pesagem, cintura, beliscos, proteína e sono", "Parar o remédio"], c: 1, e: "Isso mesmo: uma semana de platô é comum. Ajuste de dose só com o médico; ele é avisado se o platô passar de 2 semanas." },
@@ -1124,6 +1150,11 @@ if (!/^[A-Za-z0-9]{6,16}$/.test(cod)) {
   if (!PEN && !SEMANAL) $("aVideo").hidden = true;
   if (!SEMANAL && m !== "1" && H.trat !== "med") document.body.classList.add("semMed");
   mostraTrat(); desenha(); renderCaneta(); quiz();
+  if (DEMO) {
+    if (PEN) demoCaneta();
+    $("send").textContent = "Testar o envio (demonstração: nada é enviado)";
+    $("paSend").textContent = "Testar o envio (demonstração)";
+  }
   if (!H.pa.ses.length && !H.pa.ant.length) $("paComo").open = true;
   limpaPA(); desenhaPA();
   const qa = Q.get("aba");
