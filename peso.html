@@ -4,18 +4,24 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Meu peso · acompanhamento</title>
+<title>Meu tratamento · peso e caneta</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Marcellus&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="marca/marca.css?v=2">
 <link rel="icon" href="marca/simbolo.svg" type="image/svg+xml">
 <meta name="theme-color" content="#656635">
 <!--
-  Meu peso + Mapa da pressão (link pessoal: peso.html?c=CÓDIGO&n=Nome[&m=1|0][&aba=pa])
+  Meu tratamento: peso semanal + caneta + aprender + mapa da pressão
+  Link pessoal (gerado no Monitor de Peso): peso.html?c=CÓDIGO&n=Nome[&m=1|0][&aba=pa]
     m=1  → paciente usa medicação para emagrecer (mostra adesão, fome e efeitos gastrointestinais)
     m=0  → acompanhamento sem medicação emagrecedora (mostra hábitos, compulsão, sono)
-    aba=pa → abre direto na aba da pressão
+    aba=hoje|peso|caneta|aprender|pa → aba inicial
+    p=w025|w05|w1|w17|w24|o05|o1 e mg=2.4 → caneta de semaglutida e dose (mostra a aba Caneta)
+    p=x  → outra caneta semanal (mostra a aplicação de sexta, sem a aba de cliques)
+    pi=kg, di=AAAA-MM-DD → peso e data do início · meta=15 → meta de perda em % (padrão 15) · a=altura em cm
+  Rotina: pesagem na quarta-feira, aplicação na sexta-feira.
   Envio: mesmo Google Forms dos outros apps (código + texto "v1;e=peso;..." ou "v1;e=pa;...").
+    Campos novos, só acrescentados: sem (kg/semana), plato (semanas seguidas com perda < 0,5 kg), meta, pi, pen, mg, apl, hab.
   O histórico dos gráficos fica só neste aparelho (localStorage).
 -->
 <style>
@@ -27,8 +33,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-body);-w
 h2,.card h2{font-family:var(--f-display);font-weight:500}
 header h1{font:500 30px/1.15 var(--f-display);margin:10px 0 2px;color:var(--on-bg);letter-spacing:.005em}
 header p{margin:6px 0 0;color:var(--on-bg-soft);line-height:1.45;font-size:15px}
-nav.tabs{position:sticky;top:0;z-index:5;background:var(--bg);display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:10px 0;margin-top:8px}
-nav.tabs button{font:700 15px var(--f-body);min-height:44px;border-radius:999px;border:0;background:rgba(242,241,240,.16);color:var(--on-bg);cursor:pointer;padding:6px 4px}
+nav.tabs{position:sticky;top:0;z-index:5;background:var(--bg);display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:5px;padding:10px 0;margin-top:8px}
+nav.tabs button{font:700 14px var(--f-body);min-height:44px;border-radius:999px;border:0;background:rgba(242,241,240,.16);color:var(--on-bg);cursor:pointer;padding:6px 2px;white-space:nowrap}
 nav.tabs button[aria-selected="true"]{background:var(--accent);color:var(--on-accent)}
 .card{background:var(--card);border-radius:16px;padding:14px 16px;margin:12px 0}
 .card h2{font-size:19px;margin:0 0 4px}
@@ -64,7 +70,7 @@ details[open] summary::after{content:"–"}
 .kpi b{display:block;font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
 .kpi span{font-size:12px;color:var(--soft)}
 svg{width:100%;height:auto;display:block}
-svg text{fill:var(--soft);font:11px var(--f-body)}
+svg text{fill:var(--soft);font:13px var(--f-body)}
 table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums;margin-top:8px}
 th,td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right}
 th:first-child,td:first-child{text-align:left}
@@ -86,6 +92,64 @@ footer{text-align:center;color:var(--on-bg-soft);font-size:12px;margin-top:24px;
 .grade .s{border-radius:8px;padding:6px 0;background:var(--field);border:1px solid var(--line);font-weight:800;color:var(--soft)}
 .grade .s.f{background:var(--ok);border-color:var(--ok);color:var(--ok-ink)}
 .grade .s.h{outline:2px solid var(--accent)}
+/* ===== Meu tratamento: números grandes, anel da meta, eventos da semana ===== */
+.center{text-align:center}
+.hero{text-align:center;padding:18px 16px}
+.hdia{font:700 13px var(--f-body);letter-spacing:.12em;text-transform:uppercase;color:var(--soft)}
+.ring{position:relative;width:210px;max-width:70vw;margin:10px auto 4px}
+.ring svg{transform:rotate(-90deg)}
+.ring .c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ring .c b{font:800 46px/1 var(--f-body);font-variant-numeric:tabular-nums;color:var(--ink)}
+.ring .c span{font-size:13px;color:var(--soft);margin-top:4px}
+.ring .arc{transition:stroke-dashoffset 1.2s cubic-bezier(.2,.8,.2,1)}
+.marcos{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin-top:10px}
+.marco{font:800 13px var(--f-body);padding:5px 10px;border-radius:999px;background:var(--track);color:var(--soft)}
+.marco.on{background:var(--ok);color:var(--ok-ink)}
+.marco.meta.on{background:var(--accent);color:var(--on-accent)}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.evt{background:var(--card);border:0;border-radius:16px;padding:14px 10px;text-align:center;box-shadow:var(--shadow-card);cursor:pointer;font:inherit;color:var(--ink)}
+.evt .t{font:800 12px var(--f-body);letter-spacing:.1em;text-transform:uppercase;color:var(--soft)}
+.evt .n{font:800 44px/1.05 var(--f-body);font-variant-numeric:tabular-nums;margin:6px 0 2px}
+.evt .n small{font-size:15px;font-weight:700}
+.evt .s{font-size:13px;color:var(--soft);line-height:1.35}
+.evt.hoje{background:var(--accent)}
+.evt.hoje .t,.evt.hoje .s{color:var(--on-accent)}
+.evt.ok .n{color:var(--ok)}
+.evt.atr{outline:3px solid var(--bad)}
+.tag{display:inline-block;font:800 12px var(--f-body);padding:3px 9px;border-radius:999px;background:var(--brand-soft);color:var(--brand)}
+.tag.ok{background:var(--ok);color:var(--ok-ink)}.tag.mid{background:var(--accent);color:var(--on-accent)}.tag.bad{background:var(--alert-bg);color:var(--alert-ink)}
+.guia h2{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.guia ul{margin:8px 0 0;padding-left:20px;line-height:1.5;font-size:14.5px}.guia li{margin:4px 0}
+.chk{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.chk button{display:flex;align-items:center;gap:10px;text-align:left;border:2px solid var(--line);background:var(--field);border-radius:12px;padding:10px 12px;font:600 15px var(--f-body);color:var(--ink);cursor:pointer;min-height:44px}
+.chk button::before{content:"";flex:none;width:22px;height:22px;border-radius:7px;border:2px solid var(--line);background:var(--field)}
+.chk button.on{border-color:var(--ok)}
+.chk button.on::before{background:var(--ok);border-color:var(--ok);box-shadow:inset 0 0 0 3px var(--field)}
+.barra{height:10px;border-radius:999px;background:var(--track);overflow:hidden;margin-top:8px}
+.barra i{display:block;height:100%;background:var(--ok);border-radius:999px;transition:width .6s}
+.kpis.big b{font-size:24px}
+.cl-big{display:flex;align-items:baseline;justify-content:center;gap:8px;margin:4px 0}
+.cl-big b{font:800 84px/1 var(--f-body);font-variant-numeric:tabular-nums;color:var(--ink)}
+.cl-big span{font:700 18px var(--f-body);color:var(--soft)}
+.tap{display:block;width:190px;height:190px;margin:12px auto 6px;border-radius:50%;border:0;background:var(--accent);color:var(--on-accent);font:800 54px/1 var(--f-body);font-variant-numeric:tabular-nums;box-shadow:0 6px 0 #b8741a,var(--shadow-card);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.tap small{display:block;font-size:14px;font-weight:700;margin-top:6px}
+.tap:active{transform:translateY(4px);box-shadow:0 2px 0 #b8741a}
+.tap.pronto{background:var(--ok);color:var(--ok-ink);box-shadow:0 6px 0 #22382f}
+.row2{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.row2 .lnk{padding:8px 10px}
+.btn.sec{background:var(--field);color:var(--ink);border:2px solid var(--line);box-shadow:none}
+video{width:100%;border-radius:14px;background:#000;display:block;margin-top:8px;max-height:70vh}
+.aprende details{border-top:1px solid var(--line);padding:12px 0}
+.aprende details:first-of-type{border-top:0}
+.aprende .info{margin-top:8px}
+.quiz button{display:block;width:100%;text-align:left;margin-top:6px;border:2px solid var(--line);background:var(--field);border-radius:12px;padding:10px 12px;font:600 15px var(--f-body);color:var(--ink);cursor:pointer}
+.quiz button.certo{border-color:var(--ok);background:#e3ece6}
+.quiz button.errado{border-color:var(--bad);background:var(--alert-bg)}
+.quiz .fb{font-size:14px;margin-top:6px;line-height:1.45}
+@keyframes pop{0%{transform:scale(.6);opacity:0}60%{transform:scale(1.08);opacity:1}100%{transform:scale(1)}}
+.pop{animation:pop .5s ease-out}
+@media (prefers-reduced-motion:reduce){.ring .arc,.barra i{transition:none}.pop{animation:none}}
+@media (max-width:380px){.evt .n{font-size:36px}.ring .c b{font-size:40px}nav.tabs button{font-size:13px}}
 </style>
 </head>
 <body>
@@ -97,20 +161,64 @@ footer{text-align:center;color:var(--on-bg-soft);font-size:12px;margin-top:24px;
   </header>
 
   <nav class="tabs" role="tablist" id="tabs">
-    <button role="tab" data-t="peso" aria-selected="true">Peso</button>
-    <button role="tab" data-t="pa" aria-selected="false">Pressão arterial</button>
+    <button role="tab" data-t="hoje" aria-selected="true">Hoje</button>
+    <button role="tab" data-t="peso" aria-selected="false">Peso</button>
+    <button role="tab" data-t="caneta" aria-selected="false" hidden>Caneta</button>
+    <button role="tab" data-t="aprender" aria-selected="false">Aprender</button>
+    <button role="tab" data-t="pa" aria-selected="false">Pressão</button>
   </nav>
+
+  <!-- ======================= HOJE ======================= -->
+  <section id="t-hoje" hidden>
+    <section class="card hero">
+      <div class="hdia" id="hDia">—</div>
+      <div class="ring" aria-hidden="true">
+        <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--track)" stroke-width="11"/><circle class="arc" id="hArc" cx="60" cy="60" r="52" fill="none" stroke="var(--ok)" stroke-width="11" stroke-linecap="round" stroke-dasharray="326.73" stroke-dashoffset="326.73"/></svg>
+        <div class="c"><b id="hPerda">—</b><span id="hPerdaL">kg até agora</span></div>
+      </div>
+      <div class="sub center" id="hMeta">Sua meta: perder 15% do peso inicial.</div>
+      <div class="marcos" id="hMarcos"></div>
+    </section>
+
+    <div class="duo">
+      <button class="evt" id="hPes" type="button"><div class="t">Pesagem · quarta</div><div class="n" id="hPesN">—</div><div class="s" id="hPesS"></div></button>
+      <button class="evt" id="hApl" type="button" hidden><div class="t">Aplicação · sexta</div><div class="n" id="hAplN">—</div><div class="s" id="hAplS"></div></button>
+      <div class="evt" id="hSemana" hidden style="cursor:default"><div class="t">Semana</div><div class="n" id="hSemN">—</div><div class="s" id="hSemS"></div></div>
+    </div>
+
+    <section class="card guia" id="hGuia"></section>
+
+    <section class="card">
+      <h2>Hábitos desta semana</h2>
+      <div class="sub">Marque o que você conseguiu. Vale de quarta a quarta e vai junto com a próxima pesagem.</div>
+      <div class="chk" id="hChk"></div>
+      <div class="barra"><i id="hChkBar" style="width:0"></i></div>
+      <div class="sub" id="hChkTxt" style="margin-top:6px"></div>
+    </section>
+
+    <section class="card">
+      <h2>Lembrete no celular</h2>
+      <div class="sub">Coloca na agenda do celular um aviso toda quarta (pesar)<span id="icsSexta"> e toda sexta (aplicar)</span>, repetindo todas as semanas.</div>
+      <button class="btn sec" id="ics" type="button">Adicionar à agenda do celular</button>
+    </section>
+  </section>
 
   <!-- ======================= PESO ======================= -->
   <section id="t-peso">
     <section class="card" id="evolucao" hidden>
       <h2>Minha evolução</h2>
-      <div class="kpis">
+      <div class="kpis big">
         <div class="kpi"><span>Início</span><b id="kIni">—</b></div>
         <div class="kpi"><span>Agora</span><b id="kAt">—</b></div>
         <div class="kpi"><span>Variação</span><b id="kDif">—</b></div>
       </div>
+      <div class="kpis">
+        <div class="kpi"><span id="kMetaL">Meta (−15%)</span><b id="kMeta">—</b></div>
+        <div class="kpi"><span>Falta</span><b id="kFalta">—</b></div>
+        <div class="kpi"><span>Ritmo</span><b id="kRitmo">—</b></div>
+      </div>
       <div id="graf"></div>
+      <div class="sub" id="grafLeg"></div>
       <div class="sub" id="imc"></div>
       <table id="tab"></table>
       <div class="sub" style="margin-top:8px">O gráfico fica guardado neste celular. Seu médico recebe todos os registros.</div>
@@ -255,9 +363,133 @@ footer{text-align:center;color:var(--on-bg-soft);font-size:12px;margin-top:24px;
     <div class="msg done" id="done">
       <h2>Recebido, obrigado!</h2>
       <p>Seu registro foi enviado ao Dr. Luis Felipe. Veja acima como está a sua evolução.</p>
-      <p class="note">Anote de novo daqui a uma semana, pelo mesmo link. Dúvidas: WhatsApp do consultório (48) 99209-2831.</p>
+      <div id="doneGuia" style="text-align:left"></div>
+      <p class="note">Próxima pesagem: na quarta-feira, pelo mesmo link. Dúvidas: WhatsApp do consultório (48) 99209-2831.</p>
       <button id="novo" class="lnk">Fazer outro registro</button>
     </div>
+  </section>
+
+  <!-- ======================= CANETA ======================= -->
+  <section id="t-caneta" hidden>
+    <section class="card hero">
+      <div class="hdia">Minha caneta</div>
+      <h2 id="cPen" style="margin-top:4px">—</h2>
+      <div class="cl-big"><b id="cN">—</b><span>cliques</span></div>
+      <div class="sub" id="cDose"></div>
+      <div class="alert" id="cAviso" hidden></div>
+    </section>
+
+    <section class="card center">
+      <h2>Conte junto comigo</h2>
+      <div class="sub">Com o contador da caneta no zero, gire o seletor devagar e toque no botão a cada clique que ouvir.</div>
+      <button class="tap" id="cTap" type="button"><span id="cTapN">0</span><small id="cTapS">toque a cada clique</small></button>
+      <div class="row2"><button class="lnk" id="cMenos" type="button">− voltei um clique</button><button class="lnk" id="cZero" type="button">zerar</button></div>
+      <div class="info" id="cSeg" hidden><b>Dose pronta.</b> Aplique na barriga, coxa ou braço, aperte o botão até o contador voltar a zero e <b>segure 6 segundos</b>.
+        <button class="btn" id="c6" type="button" style="margin-top:8px">Contar os 6 segundos</button></div>
+    </section>
+
+    <section class="card">
+      <h2>Esta caneta</h2>
+      <div class="kpis big">
+        <div class="kpi"><span>Rende</span><b id="cRende">—</b></div>
+        <div class="kpi"><span>Já usei</span><b id="cUsei">—</b></div>
+        <div class="kpi"><span>Restam</span><b id="cRestam">—</b></div>
+      </div>
+      <div class="sub" id="cRestTxt"></div>
+      <label>Onde vou aplicar hoje <small>(mude o lugar a cada semana)</small></label>
+      <div class="opts chips" id="cLoc">
+        <button type="button" data-v="be">Barriga esq.</button><button type="button" data-v="bd">Barriga dir.</button>
+        <button type="button" data-v="ce">Coxa esq.</button><button type="button" data-v="cd">Coxa dir.</button>
+        <button type="button" data-v="ae">Braço esq.</button><button type="button" data-v="ad">Braço dir.</button>
+      </div>
+      <button class="btn" id="cApl" type="button">Registrar a aplicação de hoje</button>
+      <button class="lnk" id="cNova" type="button">Comecei uma caneta nova</button>
+      <div class="sub" id="cHist"></div>
+    </section>
+
+    <section class="card">
+      <h2>Lembre sempre</h2>
+      <div class="info"><ul>
+        <li><b>Agulha nova</b> em cada aplicação. Na primeira vez de cada caneta, faça o teste de fluxo (o símbolo da gota).</li>
+        <li><b>Sexta-feira</b>, uma vez por semana, no horário que for melhor para você.</li>
+        <li>Use <b>só o número de cliques combinado na consulta</b>. Mudou de caneta? Os cliques podem mudar: confira antes.</li>
+        <li><b>Esqueceu a de sexta?</b> Aplique assim que lembrar, até terça. Se já for quarta ou quinta, pule e aplique na sexta. Nunca aplique duas doses na mesma semana.</li>
+        <li>Ficou <b>2 semanas ou mais</b> sem aplicar? Fale com o consultório antes de voltar: pode ser preciso recomeçar com uma dose menor.</li>
+        <li>Caneta em uso: até 30 °C, longe do sol, por até 6 semanas. Canetas novas: na geladeira (2 a 8 °C), nunca no congelador.</li>
+      </ul></div>
+      <a class="btn sec" id="cSim" href="semaglutida.html" style="display:block;text-align:center;text-decoration:none">Abrir o simulador completo da caneta</a>
+    </section>
+  </section>
+
+  <!-- ======================= APRENDER ======================= -->
+  <section id="t-aprender" hidden>
+    <section class="card" id="aVideo">
+      <h2>Vídeo: quantos cliques para a sua dose</h2>
+      <div class="sub">1 min e 47 s, com legendas.</div>
+      <video controls playsinline preload="metadata" poster="" id="vid">
+        <source src="midia/cliques-semaglutida-narrado.mp4" type="video/mp4">
+        <track kind="subtitles" srclang="pt-BR" label="Português" src="midia/cliques-semaglutida-narrado.vtt" default>
+      </video>
+    </section>
+
+    <section class="card aprende">
+      <h2>Para entender o tratamento</h2>
+      <details>
+        <summary>Por que pesar na quarta e aplicar na sexta?</summary>
+        <div class="info">Pesar <b>sempre no mesmo dia</b>, ao acordar, em jejum, depois de ir ao banheiro e com pouca roupa, deixa uma semana comparável à outra. O peso varia até 1 a 2 kg de um dia para o outro (água, sal, intestino, menstruação). Por isso, compare semana com semana, nunca dia com dia.<br><br>A <b>aplicação na sexta</b> fica longe da pesagem: os dias de mais enjoo, que costumam ser os 2 ou 3 primeiros após a aplicação, não atrapalham a rotina da semana.</div>
+      </details>
+      <details>
+        <summary>Quanto devo perder por semana?</summary>
+        <div class="info">O ritmo esperado é de <b>0,5 a 1 kg por semana</b>. Nas primeiras semanas pode ser mais rápido (boa parte é água). <b>Mais de 1 kg por semana</b>, por várias semanas, costuma significar comer pouco demais: é quando se perde músculo, cabelo e energia. <b>Menos de 0,5 kg</b> por 2 semanas seguidas é um platô: o seu médico recebe um aviso e avalia com você.<br><br>A meta inicial é perder <b>15% do peso de partida</b>. Com 5% já há benefício para pressão, açúcar e gordura do fígado; com 10% a 15%, o benefício é muito maior.</div>
+      </details>
+      <details>
+        <summary>Platô: o que fazer quando o peso para</summary>
+        <div class="info">O platô é esperado e não quer dizer que o remédio parou de funcionar. Confira, nesta ordem:
+          <ol>
+            <li>Pesei do mesmo jeito (quarta, jejum, depois do banheiro)?</li>
+            <li>A <b>cintura</b> diminuiu? Às vezes o corpo troca gordura por músculo e água.</li>
+            <li>Apliquei todas as semanas, com o número certo de cliques?</li>
+            <li>Beliscos, bebidas com açúcar, álcool e fins de semana: o que voltou sem eu perceber?</li>
+            <li>Proteína em todas as refeições e exercício de força 2 vezes por semana (o músculo mantém o gasto do corpo).</li>
+            <li>Sono: dormir mal aumenta a fome no dia seguinte.</li>
+          </ol>
+          <b>Não aumente a dose por conta própria.</b> Ajuste de dose só com o médico.</div>
+      </details>
+      <details>
+        <summary>Proteína, água e músculo</summary>
+        <div class="info">Com menos fome, o risco é comer pouca proteína e perder músculo junto com a gordura.
+          <ul>
+            <li>Comece cada refeição pela <b>proteína</b>: ovos, carnes, frango, peixe, queijo, iogurte natural, feijão, lentilha, grão-de-bico.</li>
+            <li>Uma referência comum é cerca de <b>1,2 g de proteína por kg de peso por dia</b>, salvo outra orientação (por exemplo, em doença dos rins).</li>
+            <li><b>Água:</b> cerca de 2 litros por dia, em goles ao longo do dia. A fome menor também diminui a sede.</li>
+            <li><b>Exercício de força</b> (musculação, elástico, peso do corpo) 2 a 3 vezes por semana, mais 150 minutos de caminhada ou atividade na semana.</li>
+          </ul></div>
+      </details>
+      <details>
+        <summary>Enjoo, azia e intestino</summary>
+        <div class="info"><ul>
+          <li>Coma <b>porções pequenas</b>, devagar, e pare ao primeiro sinal de saciedade.</li>
+          <li>Evite frituras e comidas muito gordurosas, principalmente nos 2 dias após a aplicação.</li>
+          <li>Não deite logo depois de comer (azia).</li>
+          <li><b>Intestino preso:</b> água, frutas, verduras, aveia e caminhada. Persistiu por mais de uma semana, avise.</li>
+          <li>Os efeitos costumam melhorar em poucas semanas e podem voltar um pouco quando a dose aumenta.</li>
+        </ul></div>
+      </details>
+      <details>
+        <summary>Fome emocional</summary>
+        <div class="info">O remédio reduz a fome do corpo, mas a vontade de comer por ansiedade, tédio, tristeza ou cansaço pode continuar. Antes de beliscar, pare 1 minuto e pergunte: <b>“é fome ou é outra coisa?”</b> Se for outra coisa, experimente beber água, sair do ambiente, caminhar 10 minutos ou conversar com alguém. Comer muito, rápido e sem conseguir parar, mais de uma vez por semana, é assunto para a consulta: tem tratamento.</div>
+      </details>
+      <details>
+        <summary>Quando procurar ajuda no mesmo dia</summary>
+        <div class="alert" style="margin-top:8px"><b>Dor forte na barriga que não passa</b> (às vezes indo para as costas), <b>vômitos que não param</b>, não conseguir beber líquidos, urinar muito pouco, pele ou olhos amarelados, ou dor forte do lado direito da barriga: procure o pronto-atendimento e avise o consultório. Pensamentos de se machucar: ligue <b>188</b> (CVV) ou <b>192</b>.</div>
+      </details>
+    </section>
+
+    <section class="card quiz" id="quiz">
+      <h2>Teste rápido</h2>
+      <div class="sub">3 perguntas para ver se ficou claro.</div>
+      <div id="qBox"></div>
+    </section>
   </section>
 
   <!-- ======================= PRESSÃO ======================= -->
@@ -363,6 +595,27 @@ const Q = new URLSearchParams(location.search);
 const cod = (Q.get("c") || "").trim();
 const nome = (Q.get("n") || "").trim().replace(/[^\p{L} '-]/gu, "").slice(0, 30);
 const KEY = "peso:" + cod;
+/* ---- parâmetros do tratamento (todos opcionais; vêm do Monitor de Peso) ---- */
+const PENS = {
+  w025: { nome: "Wegovy 0,25 mg", conc: 0.68, total: 1.02, max: 37 },
+  w05: { nome: "Wegovy 0,5 mg", conc: 1.34, total: 2.01, max: 37 },
+  w1: { nome: "Wegovy 1 mg", conc: 1.34, total: 4.02, max: 75 },
+  w17: { nome: "Wegovy 1,7 mg", conc: 2.27, total: 6.81, max: 75 },
+  w24: { nome: "Wegovy 2,4 mg", conc: 3.2, total: 9.6, max: 75 },
+  o05: { nome: "Ozempic 0,25/0,5 mg", conc: 1.34, total: 2.01, max: 37 },
+  o1: { nome: "Ozempic 1 mg", conc: 1.34, total: 4.02, max: 74 },
+};
+const numP = (k, lo, hi) => { const v = Number(String(Q.get(k) || "").replace(",", ".")); return isFinite(v) && v >= lo && v <= hi ? v : null; };
+const PENID = (Q.get("p") || "").trim();
+const PEN = PENS[PENID] || null;                         // semaglutida com cliques
+const SEMANAL = !!PEN || PENID === "x";                  // aplicação semanal (sexta)
+const MG = PEN ? numP("mg", 0.05, 7.2) : null;
+const PI = numP("pi", 30, 350);
+const DI = /^\d{4}-\d{2}-\d{2}$/.test(Q.get("di") || "") ? Q.get("di") : null;
+const META = numP("meta", 3, 40) || 15;
+const ALT_P = numP("a", 120, 230);
+const DIA_PESO = 3, DIA_APL = 5;                          // quarta e sexta
+const SEMANA = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
 const hojeISO = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
 const somaDias = (iso, n) => { const d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
 const br = (n, d = 1) => n == null || isNaN(n) ? "—" : n.toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -403,14 +656,22 @@ function marca(id) { const v = escolha[id]; $(id).querySelectorAll("button").for
 function define(id, v) { escolha[id] = v; marca(id); }
 
 /* ---------------- abas ---------------- */
+const ABAS = ["hoje", "peso", "caneta", "aprender", "pa"];
+const TIT = { hoje: "Meu tratamento", peso: "Meu peso", caneta: "Minha caneta", aprender: "Aprender", pa: "Minha pressão" };
 function aba(t) {
+  if (!ABAS.includes(t) || (t === "caneta" && !PEN)) t = "hoje";
   document.querySelectorAll("#tabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.t === t)));
-  $("t-peso").hidden = t !== "peso"; $("t-pa").hidden = t !== "pa";
-  $("tit").textContent = t === "pa" ? "Minha pressão" : "Meu peso";
-  $("intro").textContent = t === "pa"
+  ABAS.forEach((a) => { $("t-" + a).hidden = a !== t; });
+  $("tit").textContent = TIT[t];
+  const ola = nome ? nome + ", " : "";
+  $("intro").innerHTML = t === "pa"
     ? "Um “mapa” da sua pressão feito em casa, com o seu aparelho. Siga o passo a passo para os números valerem."
-    : (nome ? nome + ", a" : "A") + "note uma vez por semana, de preferência no mesmo dia e horário (em jejum, ao acordar, depois de ir ao banheiro). Leva 1 minuto.";
+    : t === "peso" ? (nome ? nome + ", p" : "P") + "ese-se <b>toda quarta-feira</b>, ao acordar, em jejum, depois de ir ao banheiro. Leva 1 minuto."
+    : t === "caneta" ? "Quantos cliques dão a sua dose, um contador para acompanhar e quanto ainda resta na caneta."
+    : t === "aprender" ? "O que ajuda o tratamento a dar certo, em poucas palavras."
+    : ola ? ola + "este é o seu painel da semana." : "Este é o seu painel da semana.";
   try { localStorage.setItem(KEY + ":aba", t); } catch (e) {}
+  if (t === "hoje") renderHoje();
 }
 $("tabs").onclick = (e) => { const b = e.target.closest("button"); if (b) { aba(b.dataset.t); scrollTo(0, 0); } };
 
@@ -431,38 +692,208 @@ function atualizaEfeitos() {
   $("alerta").hidden = !(ef.includes("dab") || (ef.includes("vom") && escolha.fx === "3"));
 }
 
-// gráfico da evolução (SVG simples)
+/* ---------- cálculo da evolução ---------- */
+const dias = (a, b) => Math.round((Date.parse(a + "T12:00:00") - Date.parse(b + "T12:00:00")) / 864e5);
+const ordenados = () => H.regs.slice().sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : a.ts - b.ts);
+function base(r) {
+  if (PI) return { kg: PI, d: DI && (!r.length || DI <= r[0].d) ? DI : (r[0] ? r[0].d : hojeISO()) };
+  return r[0] ? { kg: r[0].kg, d: r[0].d } : null;
+}
+// ritmo de cada pesagem: comparada com a anterior que esteja a 4 dias ou mais, em kg por semana
+function ritmos(r) {
+  const out = [];
+  for (let i = 1; i < r.length; i++) {
+    let j = i - 1; while (j >= 0 && dias(r[i].d, r[j].d) < 4) j--;
+    if (j < 0) continue;
+    const g = dias(r[i].d, r[j].d);
+    out.push({ d: r[i].d, kg: r[i].kg, delta: r[i].kg - r[j].kg, sem: (r[i].kg - r[j].kg) / (g / 7), gap: g });
+  }
+  return out;
+}
+const PLATO = -0.5, RAPIDO = -1.0;
+function platoN(rt) { let n = 0; for (let i = rt.length - 1; i >= 0 && rt[i].sem > PLATO; i--) n++; return n; }
+function estado() {
+  const r = ordenados(), b = base(r), rt = ritmos(r), ult = r[r.length - 1] || null;
+  const metaKg = b ? b.kg * (1 - META / 100) : null;
+  const perda = b && ult ? b.kg - ult.kg : 0;
+  const prog = b && ult ? Math.max(0, Math.min(1, perda / (b.kg - metaKg))) : 0;
+  const alt = Number(H.altura) || ALT_P || null;
+  return { r, b, rt, ult, metaKg, perda, pct: b && ult ? perda / b.kg * 100 : 0, prog, plato: platoN(rt), ultRt: rt[rt.length - 1] || null, alt };
+}
+
+// orientação da semana a partir do último ritmo
+function guia(E, curto) {
+  const n = E.r.length, rt = E.ultRt, semanas = E.b ? Math.max(0, dias(E.ult ? E.ult.d : hojeISO(), E.b.d) / 7) : 0;
+  if (!rt) return { tag: "", cls: "", tit: n ? "Primeira pesagem registrada" : "Comece pela pesagem de quarta",
+    txt: n ? "Ela é o seu ponto de partida. Na próxima quarta, o app já mostra o seu ritmo da semana." : "Na quarta-feira, ao acordar, em jejum e depois de ir ao banheiro, anote o seu peso na aba Peso.", itens: [] };
+  const v = br(Math.abs(rt.sem)) + " kg";
+  if (rt.sem <= RAPIDO) return { tag: "acima de 1 kg/semana", cls: "mid", tit: `Perdeu ${v} por semana`,
+    txt: semanas <= 4 ? "Nas primeiras semanas é comum perder mais rápido, e boa parte é água. Mesmo assim, cuide do músculo:" : "É mais rápido que o esperado (0,5 a 1 kg). Perder rápido demais costuma levar músculo, energia e cabelo junto. Nesta semana:",
+    itens: ["Proteína em todas as refeições, começando o prato por ela.", "Cerca de 2 litros de água por dia, em goles.", "Não pule refeições, mesmo com pouca fome: porções pequenas, mais vezes.", "Exercício de força 2 vezes na semana.", "Tontura, fraqueza ou queda de cabelo: avise o consultório."] };
+  if (rt.sem <= PLATO) return { tag: "no ritmo ideal", cls: "ok", tit: `Perdeu ${v} por semana`,
+    txt: "Exatamente o ritmo esperado (0,5 a 1 kg por semana). Continue assim: é esse ritmo que preserva o músculo e se mantém no longo prazo.", itens: curto ? [] : ["Mantenha a proteína e a água.", "Exercício de força segura o músculo enquanto a gordura vai embora."] };
+  const ganhou = rt.sem > 0.2;
+  const base_ = ["Pesei do mesmo jeito? Quarta, ao acordar, em jejum, depois do banheiro.", "Meça a cintura: às vezes ela diminui mesmo quando o peso para.", "Beliscos, bebidas com açúcar, álcool e fim de semana: o que voltou sem perceber?", "Proteína em toda refeição e força 2 vezes na semana mantêm o gasto do corpo.", "Sono ruim aumenta a fome no dia seguinte.", "Não aumente a dose por conta própria."];
+  if (SEMANAL) base_.splice(2, 0, "Apliquei na sexta, com o número certo de cliques?");
+  if (E.plato >= 2) return { tag: E.plato + " semanas de platô", cls: "bad", tit: ganhou ? `Subiu ${v} na semana` : `Perdeu ${rt.sem < 0 ? v : "0 kg"} por semana`,
+    txt: `São ${E.plato} semanas seguidas abaixo de 0,5 kg por semana. O Dr. Luis Felipe recebe um aviso junto com esta pesagem e vai avaliar com você se é preciso ajustar alguma coisa. Até lá:`, itens: base_ };
+  return { tag: "platô nesta semana", cls: "mid", tit: ganhou ? `Subiu ${v} na semana` : `Perdeu ${rt.sem < 0 ? v : "0 kg"} nesta semana`,
+    txt: "Abaixo de 0,5 kg na semana. Uma semana assim é comum e não quer dizer que o tratamento parou de funcionar. Confira:", itens: base_ };
+}
+function guiaHTML(G) {
+  return `<h2>${G.tag ? `<span class="tag ${G.cls}">${G.tag}</span>` : ""}</h2><h2 style="margin-top:4px">${G.tit}</h2><div class="sub" style="font-size:14.5px;color:var(--ink)">${G.txt}</div>${G.itens.length ? `<ul>${G.itens.map((x) => `<li>${x}</li>`).join("")}</ul>` : ""}`;
+}
+
+// gráfico da evolução: peso, faixa do ritmo esperado (0,5 a 1 kg/semana), −5%, −10% e a meta
 function desenha() {
-  const r = H.regs.slice().sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : a.ts - b.ts);
+  const E = estado(), r = E.r;
   if (!r.length) { $("evolucao").hidden = true; return; }
   $("evolucao").hidden = false;
-  const ini = r[0].kg, at = r[r.length - 1].kg, dif = at - ini, pct = dif / ini * 100;
-  $("kIni").textContent = br(ini) + " kg"; $("kAt").textContent = br(at) + " kg";
-  const sinal = dif > 0 ? "+" : "";
-  $("kDif").innerHTML = r.length > 1 ? `<span class="${dif <= 0 ? "down" : "up"}">${sinal}${br(dif)} kg</span><br><span style="font-size:13px">${sinal}${br(pct)}%</span>` : "—";
-  const alt = Number(H.altura) || null;
-  $("imc").textContent = alt ? `IMC atual: ${br(at / Math.pow(alt / 100, 2))} (altura ${alt} cm)` : "";
-  const W = 520, Hh = 200, pl = 38, pr = 12, pt = 14, pb = 26;
-  const vs = r.map((x) => x.kg); let lo = Math.floor(Math.min(...vs) - 1), hi = Math.ceil(Math.max(...vs) + 1);
+  const b = E.b, at = E.ult.kg, dif = at - b.kg, pct = dif / b.kg * 100, sinal = dif > 0 ? "+" : "";
+  $("kIni").textContent = br(b.kg); $("kAt").textContent = br(at);
+  $("kDif").innerHTML = r.length > 1 || PI ? `<span class="${dif <= 0 ? "down" : "up"}">${sinal}${br(dif)}</span><br><span style="font-size:13px">${sinal}${br(pct)}%</span>` : "—";
+  $("kMetaL").textContent = `Meta (−${br(META, 0)}%)`; $("kMeta").textContent = br(E.metaKg);
+  $("kFalta").innerHTML = at <= E.metaKg ? `<span class="down">atingida</span>` : br(at - E.metaKg) + " kg";
+  $("kRitmo").innerHTML = E.ultRt ? `<span class="${E.ultRt.sem <= PLATO ? "down" : ""}">${E.ultRt.sem > 0 ? "+" : ""}${br(E.ultRt.sem)}</span><br><span style="font-size:12px">kg/semana</span>` : "—";
+  const alt = E.alt, ucin = [...r].reverse().find((x) => x.cin != null);
+  const imcV = alt ? at / Math.pow(alt / 100, 2) : null;
+  const rce = alt && ucin ? ucin.cin / alt : null;
+  $("imc").innerHTML = [imcV ? `IMC atual: <b>${br(imcV)}</b>` : "", rce ? `Cintura ÷ altura: <b>${br(rce, 2)}</b> (${rce < 0.5 ? "saudável: abaixo de 0,50" : rce < 0.6 ? "risco aumentado; o alvo é ficar abaixo de 0,50" : "risco alto; o alvo é ficar abaixo de 0,50"})` : alt ? "Anote a cintura para ver a relação cintura ÷ altura." : ""].filter(Boolean).join(" · ");
+  const W = 520, Hh = 320, pl = 38, pr = 56, pt = 18, pb = 26;
+  const t0 = Date.parse(b.d < r[0].d ? b.d : r[0].d), tU = Date.parse(r[r.length - 1].d), t1 = Math.max(tU + 21 * 864e5, t0 + 35 * 864e5), span = t1 - t0;
+  const vs = r.map((x) => x.kg).concat([b.kg, E.metaKg]);
+  let lo = Math.floor(Math.min(...vs) - 1), hi = Math.ceil(Math.max(...vs) + 1);
   if (hi - lo < 4) { const m = (hi + lo) / 2; lo = Math.floor(m - 2); hi = Math.ceil(m + 2); }
-  const t0 = Date.parse(r[0].d), t1 = Date.parse(r[r.length - 1].d), span = Math.max(t1 - t0, 1);
-  const x = (d) => r.length === 1 ? (pl + (W - pl - pr) / 2) : pl + (Date.parse(d) - t0) / span * (W - pl - pr);
-  const y = (v) => pt + (1 - (v - lo) / (hi - lo)) * (Hh - pt - pb);
-  const passo = Math.max(1, Math.round((hi - lo) / 4));
-  let g = "";
+  const xt = (t) => pl + (t - t0) / span * (W - pl - pr), x = (d) => xt(Date.parse(d)), y = (v) => pt + (1 - (v - lo) / (hi - lo)) * (Hh - pt - pb);
+  const passo = Math.max(1, Math.round((hi - lo) / 5));
+  let g = `<defs><clipPath id="cpG"><rect x="${pl}" y="${pt}" width="${W - pl - pr}" height="${Hh - pt - pb}"/></clipPath></defs>`;
   for (let v = lo; v <= hi; v += passo) g += `<line x1="${pl}" x2="${W - pr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${pl - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+  // faixa esperada a partir do início
+  const tb = Date.parse(b.d), wk = (t) => (t - tb) / (7 * 864e5), cl = (v) => Math.max(v, E.metaKg);
+  const tf = t1;
+  g += `<path clip-path="url(#cpG)" d="M${xt(tb)},${y(b.kg)}L${xt(tf)},${y(cl(b.kg - 0.5 * wk(tf)))}L${xt(tf)},${y(cl(b.kg - 1 * wk(tf)))}Z" fill="var(--ok)" opacity=".13"/>`;
+  [[5, "−5%"], [10, "−10%"]].forEach(([pc, rot]) => { const v = b.kg * (1 - pc / 100); if (pc < META && v > lo && v < hi) g += `<line x1="${pl}" x2="${W - pr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--ok)" stroke-dasharray="4 4" opacity=".7"/><text x="${W - pr + 4}" y="${y(v) + 4}" style="fill:var(--ok)">${rot}</text>`; });
+  g += `<line x1="${pl}" x2="${W - pr}" y1="${y(E.metaKg)}" y2="${y(E.metaKg)}" stroke="var(--accent)" stroke-width="2.5"/><text x="${W - pr + 4}" y="${y(E.metaKg) + 4}" style="fill:var(--brand);font-weight:800">meta</text>`;
   const pts = r.map((p) => [x(p.d), y(p.kg)]);
   const path = pts.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + "," + p[1].toFixed(1)).join("");
-  if (r.length > 1) g += `<path d="${path}L${pts[pts.length - 1][0]},${y(lo)}L${pts[0][0]},${y(lo)}Z" fill="var(--brand)" opacity=".10"/><path d="${path}" fill="none" stroke="var(--brand)" stroke-width="3" stroke-linejoin="round"/>`;
-  r.forEach((p, i) => { const last = i === r.length - 1; g += `<circle cx="${pts[i][0]}" cy="${pts[i][1]}" r="${last ? 6 : 4}" fill="var(--brand)"/>`; if (last || i === 0) g += `<text x="${pts[i][0]}" y="${pts[i][1] - 10}" text-anchor="middle" style="font-weight:800;fill:var(--ink)">${br(p.kg)}</text>`; });
+  if (PI && b.d < r[0].d) g += `<path d="M${x(b.d)},${y(b.kg)}L${pts[0][0]},${pts[0][1]}" stroke="var(--brand)" stroke-width="2" stroke-dasharray="3 4" fill="none"/><circle cx="${x(b.d)}" cy="${y(b.kg)}" r="4" fill="var(--card)" stroke="var(--brand)" stroke-width="2"/>`;
+  if (r.length > 1) g += `<path d="${path}" fill="none" stroke="var(--brand)" stroke-width="3" stroke-linejoin="round"/>`;
+  const rtD = {}; E.rt.forEach((q) => rtD[q.d] = q.sem);
+  r.forEach((p, i) => { const last = i === r.length - 1, pl8 = rtD[p.d] != null && rtD[p.d] > PLATO;
+    g += `<circle cx="${pts[i][0]}" cy="${pts[i][1]}" r="${last ? 7 : 4.5}" fill="${pl8 ? "var(--accent)" : "var(--brand)"}" stroke="var(--card)" stroke-width="1.5"/>`;
+    if (last || i === 0) g += `<text x="${pts[i][0]}" y="${pts[i][1] - 11}" text-anchor="middle" style="font-weight:800;font-size:13px;fill:var(--ink)">${br(p.kg)}</text>`; });
   const n = Math.min(r.length, 5);
   [...new Set(Array.from({ length: n }, (_, i) => r[Math.round(i * (r.length - 1) / Math.max(n - 1, 1))]))].forEach((p) => g += `<text x="${x(p.d)}" y="${Hh - 8}" text-anchor="middle">${dBR(p.d)}</text>`);
   $("graf").innerHTML = `<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Gráfico do meu peso">${g}</svg>`;
-  const ult = r.slice(-6).reverse();
-  $("tab").innerHTML = `<tr><th>Data</th><th>Peso</th><th>Na semana</th><th>Cintura</th></tr>` + ult.map((p) => {
-    const i = r.indexOf(p), ant = i > 0 ? r[i - 1] : null, d = ant ? p.kg - ant.kg : null;
-    return `<tr><td>${dBR(p.d)}</td><td>${br(p.kg)} kg</td><td class="${d == null ? "" : d <= 0 ? "down" : "up"}">${d == null ? "—" : (d > 0 ? "+" : "") + br(d)}</td><td>${p.cin != null ? br(p.cin, 0) + " cm" : "—"}</td></tr>`;
+  $("grafLeg").innerHTML = `Faixa verde: o ritmo esperado, de 0,5 a 1 kg por semana. Linha âmbar: a meta de −${br(META, 0)}% (${br(E.metaKg)} kg). Pontos âmbar: semanas de platô.`;
+  const ult = r.slice(-8).reverse();
+  $("tab").innerHTML = `<tr><th>Data</th><th>Peso</th><th>Por semana</th><th>Cintura</th></tr>` + ult.map((p) => {
+    const q = rtD[p.d];
+    return `<tr><td>${dBR(p.d)}${new Date(p.d + "T12:00:00").getDay() === DIA_PESO ? "" : ` <small style="color:var(--soft)">${SEMANA[new Date(p.d + "T12:00:00").getDay()].slice(0, 3)}</small>`}</td><td><b>${br(p.kg)}</b></td><td class="${q == null ? "" : q <= PLATO ? "down" : "up"}">${q == null ? "—" : (q > 0 ? "+" : "") + br(q)}</td><td>${p.cin != null ? br(p.cin, 0) + " cm" : "—"}</td></tr>`;
   }).join("");
+}
+
+/* ---------- HOJE ---------- */
+const ultimoDia = (dow, ref) => { const d = new Date((ref || hojeISO()) + "T12:00:00"); const k = (d.getDay() - dow + 7) % 7; return somaDias(ref || hojeISO(), -k); };
+const dataLonga = (iso) => new Date(iso + "T12:00:00").toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
+const HAB = ["Proteína em todas as refeições", "Cerca de 2 litros de água por dia", "Exercício de força 2 vezes", "150 minutos de caminhada ou atividade", "Dormir 7 horas na maioria das noites", "Comer devagar e parar ao ficar satisfeito"];
+const semanaChave = () => ultimoDia(DIA_PESO);
+function renderHoje() {
+  const hoje = hojeISO(), dow = new Date(hoje + "T12:00:00").getDay(), E = estado();
+  $("hDia").textContent = dataLonga(hoje);
+  // anel da meta
+  $("hArc").style.strokeDashoffset = String(326.73 * (1 - E.prog));
+  $("hPerda").textContent = E.ult && E.b ? (E.perda >= 0 ? "−" : "+") + br(Math.abs(E.perda)) : "—";
+  $("hPerdaL").textContent = E.ult ? (E.perda >= 0 ? "kg perdidos" : "kg acima do início") : "kg até agora";
+  $("hMeta").innerHTML = E.b ? `Meta: <b>−${br(META, 0)}%</b>, chegar a <b>${br(E.metaKg)} kg</b>${E.ult ? ` · ${Math.round(E.prog * 100)}% do caminho` : ""}` : `Sua meta: perder ${br(META, 0)}% do peso inicial. A primeira pesagem vira o ponto de partida.`;
+  $("hMarcos").innerHTML = E.b ? [5, 10, META].filter((v, i, a) => a.indexOf(v) === i && v <= META).map((v) => `<span class="marco${v === META ? " meta" : ""}${E.pct >= v ? " on" : ""}">${E.pct >= v ? "✓ " : ""}−${br(v, 0)}%</span>`).join("") : "";
+  // pesagem
+  const qua = ultimoDia(DIA_PESO), feito = E.r.find((x) => x.d >= somaDias(qua, -1));
+  const prox = somaDias(qua, 7), faltam = dias(prox, hoje), ev = $("hPes");
+  ev.className = "evt";
+  if (feito) { ev.classList.add("ok"); $("hPesN").innerHTML = br(feito.kg) + "<small> kg</small>"; $("hPesS").textContent = `feito em ${dBR(feito.d)} · próxima em ${faltam} dia${faltam > 1 ? "s" : ""}`; }
+  else if (dow === DIA_PESO) { ev.classList.add("hoje"); $("hPesN").textContent = "Hoje"; $("hPesS").textContent = "em jejum, depois do banheiro · toque aqui"; }
+  else if (E.r.length) { ev.classList.add("atr"); $("hPesN").textContent = "Pese já"; $("hPesS").textContent = `a de quarta ${dBR(qua)} ficou para trás: pese hoje e volte à quarta`; }
+  else { $("hPesN").innerHTML = faltam + `<small> dia${faltam > 1 ? "s" : ""}</small>`; $("hPesS").textContent = `quarta ${dBR(prox)} · ou comece hoje`; }
+  // aplicação
+  $("hApl").hidden = !SEMANAL; $("hSemana").hidden = SEMANAL;
+  if (SEMANAL) {
+    const sex = ultimoDia(DIA_APL), apl = (H.apl || []).find((a) => a.d >= somaDias(sex, -1)), proxS = somaDias(sex, 7), fS = dias(proxS, hoje), atraso = dias(hoje, sex), ea = $("hApl");
+    const cl = PEN && MG ? cliques() : null;
+    ea.className = "evt";
+    if (apl) { ea.classList.add("ok"); $("hAplN").textContent = "✓"; $("hAplS").textContent = `aplicada em ${dBR(apl.d)} · próxima em ${fS} dia${fS > 1 ? "s" : ""}`; }
+    else if (dow === DIA_APL) { ea.classList.add("hoje"); $("hAplN").innerHTML = cl ? cl + "<small> cliques</small>" : "Hoje"; $("hAplS").textContent = "dia de aplicar · toque aqui"; }
+    else if (!(H.apl || []).length) { $("hAplN").innerHTML = ((DIA_APL - dow + 7) % 7) + "<small> dias</small>"; $("hAplS").textContent = `sexta ${dBR(somaDias(hoje, (DIA_APL - dow + 7) % 7))}${cl ? " · " + cl + " cliques" : ""}`; }
+    else if (atraso <= 4) { ea.classList.add("atr"); $("hAplN").textContent = "Aplique"; $("hAplS").textContent = "esqueceu a de sexta? Aplique hoje (vale até terça) e volte à sexta"; }
+    else { $("hAplN").innerHTML = fS + `<small> dia${fS > 1 ? "s" : ""}</small>`; $("hAplS").textContent = "esqueceu a de sexta? Agora pule: aplique na próxima sexta, sem dobrar"; }
+  } else {
+    const sem = E.r.length; $("hSemN").textContent = sem; $("hSemS").textContent = sem === 1 ? "pesagem registrada" : "pesagens registradas";
+  }
+  $("hGuia").innerHTML = guiaHTML(guia(E));
+  // hábitos
+  const k = semanaChave(); H.chk = H.chk || {}; const marc = H.chk[k] || [];
+  $("hChk").innerHTML = HAB.map((h, i) => `<button type="button" data-i="${i}" class="${marc.includes(i) ? "on" : ""}" aria-pressed="${marc.includes(i)}">${h}</button>`).join("");
+  $("hChkBar").style.width = (marc.length / HAB.length * 100) + "%";
+  $("hChkTxt").textContent = marc.length === HAB.length ? "Semana completa. Excelente!" : `${marc.length} de ${HAB.length} nesta semana.`;
+}
+function hab() { const m = (H.chk || {})[semanaChave()] || []; return m.length + "/" + HAB.length; }
+
+/* ---------- CANETA ---------- */
+const cliques = () => PEN && MG ? Math.min(PEN.max, Math.max(1, Math.round(MG / (PEN.conc * 0.01)))) : null;
+let tapN = 0;
+function renderCaneta() {
+  if (!PEN) return;
+  const cl = cliques();
+  $("cPen").textContent = PEN.nome;
+  $("cN").textContent = cl ?? "—";
+  $("cDose").innerHTML = MG ? `= <b>${br(MG, MG * 100 % 10 ? 2 : 1)} mg</b> por semana · ${br(cl / 100, 2)} mL · toda sexta-feira` : "Confirme a sua dose com o consultório.";
+  const real = cl * PEN.conc * 0.01;
+  $("cAviso").hidden = !(MG && Math.abs(real - MG) > 0.02);
+  $("cAviso").innerHTML = `Com esta caneta, ${cl} cliques dão ${br(real, 2)} mg. Confira com o consultório se esta é a caneta certa para a sua dose.`;
+  $("cSim").href = `semaglutida.html?p=${PENID}&mg=${MG || ""}${nome ? "&n=" + encodeURIComponent(nome) : ""}#caneta`;
+  tapAtualiza();
+  // rendimento da caneta
+  const rende = MG ? Math.floor(PEN.total / MG + 1e-6) : null, ini = H.penIni || "0000", usei = (H.apl || []).filter((a) => a.d >= ini).length;
+  $("cRende").textContent = rende ?? "—"; $("cUsei").textContent = usei; $("cRestam").textContent = rende != null ? Math.max(0, rende - usei) : "—";
+  $("cRestTxt").innerHTML = rende == null ? "" : rende - usei <= 0 ? "<b>Esta caneta acabou.</b> Use uma caneta nova na próxima sexta e toque em “Comecei uma caneta nova”." : rende - usei === 1 ? "<b>Última aplicação desta caneta.</b> Garanta a próxima caneta antes de sexta." : `Estimativa pela dose: a caneta tem cerca de ${br(PEN.total, 1)} mg, e o teste de fluxo gasta um pouco. Toque em “Comecei uma caneta nova” sempre que trocar.`;
+  const ap = (H.apl || []).slice(-1)[0], LOC = { be: "barriga esq.", bd: "barriga dir.", ce: "coxa esq.", cd: "coxa dir.", ae: "braço esq.", ad: "braço dir." };
+  const ordem = ["be", "bd", "ce", "cd", "ae", "ad"];
+  if (!escolha.cLoc) define("cLoc", ap && ap.loc ? ordem[(ordem.indexOf(ap.loc) + 1) % ordem.length] : "be");
+  $("cHist").innerHTML = (H.apl || []).length ? "Últimas aplicações: " + H.apl.slice(-4).reverse().map((a) => `${dBR(a.d)}${a.loc ? " (" + LOC[a.loc] + ")" : ""}`).join(" · ") : "";
+}
+function tapAtualiza() {
+  const cl = cliques() || 0, pronto = tapN >= cl && cl > 0;
+  $("cTapN").textContent = tapN; $("cTapS").textContent = pronto ? (tapN > cl ? `passou ${tapN - cl}: volte` : "pronto!") : `de ${cl} cliques`;
+  $("cTap").classList.toggle("pronto", tapN === cl && cl > 0);
+  $("cSeg").hidden = tapN !== cl || !cl;
+}
+
+/* ---------- APRENDER: teste rápido ---------- */
+const QUIZ = [
+  { p: "O peso ficou igual nesta semana. O que fazer?", o: ["Aumentar a dose por conta própria", "Conferir pesagem, cintura, beliscos, proteína e sono", "Parar o remédio"], c: 1, e: "Isso mesmo: uma semana de platô é comum. Ajuste de dose só com o médico; ele é avisado se o platô passar de 2 semanas." },
+  { p: "Qual é o ritmo de perda esperado?", o: ["De 0,5 a 1 kg por semana", "3 kg por semana", "Quanto mais rápido, melhor"], c: 0, e: "Certo. Muito mais rápido que isso costuma levar músculo junto." },
+  { p: "Esqueci a aplicação de sexta e lembrei no domingo.", o: ["Aplico no domingo e volto à sexta", "Aplico duas doses na sexta", "Espero duas semanas"], c: 0, e: "Certo: até terça, aplique assim que lembrar. Quarta ou quinta, pule. Nunca dobre a dose." },
+];
+function quiz() {
+  $("qBox").innerHTML = QUIZ.map((q, i) => `<div style="margin-top:12px"><b>${i + 1}. ${q.p}</b>${q.o.map((o, j) => `<button type="button" data-q="${i}" data-o="${j}">${o}</button>`).join("")}<div class="fb" id="qf${i}"></div></div>`).join("");
+  $("qBox").onclick = (e) => { const b = e.target.closest("button[data-q]"); if (!b) return; const q = QUIZ[+b.dataset.q], ok = +b.dataset.o === q.c;
+    b.parentElement.querySelectorAll("button").forEach((x) => x.classList.remove("certo", "errado")); b.classList.add(ok ? "certo" : "errado");
+    $("qf" + b.dataset.q).innerHTML = ok ? "✓ " + q.e : "Não é bem isso. Tente outra opção."; };
+}
+
+/* ---------- lembrete na agenda (.ics) ---------- */
+function ics() {
+  const prox = (dow) => { const k = (dow - new Date().getDay() + 7) % 7; return somaDias(hojeISO(), k).replace(/-/g, ""); };
+  const link = location.href.split("#")[0];
+  const ev = (dow, hh, tit, desc, uid) => ["BEGIN:VEVENT", "UID:" + uid + "-" + cod + "@meu-tratamento", "DTSTAMP:" + new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z",
+    "DTSTART:" + prox(dow) + "T" + hh + "0000", "DURATION:PT15M", "RRULE:FREQ=WEEKLY", "SUMMARY:" + tit, "DESCRIPTION:" + desc + "\\n" + link,
+    "BEGIN:VALARM", "TRIGGER:PT0M", "ACTION:DISPLAY", "DESCRIPTION:" + tit, "END:VALARM", "END:VEVENT"];
+  const linhas = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Consultorio//Meu tratamento//PT", "CALSCALE:GREGORIAN",
+    ...ev(DIA_PESO, "07", "Pesar e anotar no app", "Em jejum, depois do banheiro. Anote no seu link pessoal.", "peso"),
+    ...(SEMANAL ? ev(DIA_APL, "09", "Aplicar a caneta" + (cliques() ? " (" + cliques() + " cliques)" : ""), "Agulha nova. Segure 6 segundos.", "apl") : []), "END:VCALENDAR"];
+  const blob = new Blob([linhas.join("\r\n")], { type: "text/calendar" }), a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = "lembretes-tratamento.ics"; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
 
 $("send").onclick = async () => {
@@ -485,12 +916,23 @@ $("send").onclick = async () => {
   // variação desde o 1º registro guardado neste aparelho (ajuda a triagem: ganho ≥ 7% é clinicamente relevante)
   const prim = H.regs.slice().sort((a, b) => a.d < b.d ? -1 : 1)[0];
   if (prim && prim.d < d) partes.push("var=" + (Math.round((kg - prim.kg) / prim.kg * 1000) / 10) + "%desde" + prim.d);
+  // ritmo, platô e dados do tratamento (campos novos, só acrescentados)
+  const regsNovos = H.regs.filter((x) => x.d !== d).concat(reg);
+  const Hb = H.regs; H.regs = regsNovos; const E = estado(); H.regs = Hb;
+  const rtN = E.rt.find((q) => q.d === d);
+  if (rtN) partes.push("sem=" + (Math.round(rtN.sem * 100) / 100));
+  if (rtN && d === E.r[E.r.length - 1].d) partes.push("plato=" + E.plato);
+  partes.push("meta=" + META); if (PI) partes.push("pi=" + PI);
+  if (PENID) partes.push("pen=" + PENID); if (MG) partes.push("mg=" + MG);
+  const apUlt = (H.apl || []).slice(-1)[0]; if (apUlt) partes.push("apl=" + apUlt.d);
+  partes.push("hab=" + hab());
   const obs = $("obs").value.trim().slice(0, 400); if (obs) partes.push("obs=" + encodeURIComponent(obs));
   partes.push("ts=" + reg.ts);
   const btn = $("send"); btn.disabled = true; btn.textContent = "Enviando…";
   try {
     await envia(partes);
-    H.regs = H.regs.filter((x) => x.d !== d).concat(reg); gravarHist(H); desenha();
+    H.regs = regsNovos; gravarHist(H); desenha();
+    $("doneGuia").innerHTML = `<div class="info guia">${guiaHTML(guia(estado(), true))}</div>`;
     $("form").style.display = "none"; $("done").style.display = "block"; scrollTo(0, 0);
   } catch (e) {
     btn.disabled = false; btn.textContent = "Tentar enviar de novo";
@@ -626,19 +1068,47 @@ $("paNovo").onclick = () => {
   P.ses = []; P.id = null; gravarHist(H); $("paOk").hidden = true; desenhaPA();
 };
 
+/* ---------------- eventos novos ---------------- */
+$("hChk").onclick = (e) => { const b = e.target.closest("button[data-i]"); if (!b) return; const k = semanaChave(), i = +b.dataset.i;
+  H.chk = H.chk || {}; const s = new Set(H.chk[k] || []); s.has(i) ? s.delete(i) : s.add(i); H.chk = { [k]: [...s] }; gravarHist(H); renderHoje(); };
+$("hPes").onclick = () => { aba("peso"); $("kg").scrollIntoView({ behavior: "smooth", block: "center" }); };
+$("hApl").onclick = () => { if (PEN) { aba("caneta"); scrollTo(0, 0); } else { registraApl(); } };
+$("ics").onclick = ics;
+grupo("cLoc");
+function registraApl() {
+  const d = hojeISO(); H.apl = (H.apl || []).filter((a) => a.d !== d).concat({ d, loc: escolha.cLoc || null }).slice(-60);
+  gravarHist(H); define("cLoc", null); renderCaneta(); renderHoje();
+}
+$("cApl").onclick = () => {
+  const d = hojeISO(), ja = (H.apl || []).find((a) => a.d >= somaDias(d, -5));
+  if (ja && ja.d !== d && !confirm(`Você registrou uma aplicação em ${dBR(ja.d)}. Aplicar de novo agora daria duas doses na mesma semana. Registrar mesmo assim?`)) return;
+  registraApl(); $("cApl").textContent = "Aplicação registrada ✓"; setTimeout(() => $("cApl").textContent = "Registrar a aplicação de hoje", 2500);
+};
+$("cNova").onclick = () => { if (!confirm("Começou uma caneta nova hoje? A contagem do que resta recomeça.")) return; H.penIni = hojeISO(); gravarHist(H); renderCaneta(); };
+$("cTap").onclick = () => { tapN++; if (navigator.vibrate) navigator.vibrate(12); tapAtualiza(); };
+$("cMenos").onclick = () => { tapN = Math.max(0, tapN - 1); tapAtualiza(); };
+$("cZero").onclick = () => { tapN = 0; tapAtualiza(); };
+$("c6").onclick = () => { const b = $("c6"); let n = 6; b.disabled = true; b.textContent = n + "…";
+  const t = setInterval(() => { n--; if (n > 0) b.textContent = n + "…"; else { clearInterval(t); b.textContent = "Pronto, pode retirar a agulha ✓"; if (navigator.vibrate) navigator.vibrate([80, 60, 80]); setTimeout(() => { b.disabled = false; b.textContent = "Contar os 6 segundos"; }, 4000); } }, 1000); };
+
 /* ---------------- início ---------------- */
 if (!/^[A-Za-z0-9]{6,16}$/.test(cod)) {
-  $("tabs").hidden = true; $("t-peso").hidden = true; $("t-pa").hidden = true; $("err").style.display = "block";
+  $("tabs").hidden = true; ABAS.forEach((a) => { $("t-" + a).hidden = true; }); $("err").style.display = "block";
 } else {
   $("data").value = hojeISO(); $("data").max = hojeISO(); $("paData").max = hojeISO();
+  if (!H.altura && ALT_P) { H.altura = ALT_P; gravarHist(H); }
   if (H.altura) $("altura").value = H.altura;
-  const m = Q.get("m"), tratIni = H.trat || (m === "1" ? "med" : m === "0" ? "sem" : null);
+  const m = Q.get("m"), tratIni = H.trat || (SEMANAL || m === "1" ? "med" : m === "0" ? "sem" : null);
   if (tratIni) define("trat", tratIni);
-  mostraTrat(); desenha();
+  document.querySelector('#tabs [data-t="caneta"]').hidden = !PEN;
+  $("icsSexta").hidden = !SEMANAL;
+  if (!PEN && !SEMANAL) $("aVideo").hidden = true;
+  mostraTrat(); desenha(); renderCaneta(); quiz();
   if (!H.pa.ses.length && !H.pa.ant.length) $("paComo").open = true;
   limpaPA(); desenhaPA();
-  let abaIni = Q.get("aba") === "pa" ? "pa" : "peso";
-  try { if (!Q.get("aba") && localStorage.getItem(KEY + ":aba") === "pa") abaIni = "pa"; } catch (e) {}
+  const qa = Q.get("aba");
+  let abaIni = ABAS.includes(qa) ? qa : "hoje";
+  try { const sv = localStorage.getItem(KEY + ":aba"); if (!qa && sv === "pa") abaIni = "pa"; } catch (e) {}
   aba(abaIni);
 }
 </script>
