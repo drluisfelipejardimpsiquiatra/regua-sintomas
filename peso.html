@@ -439,7 +439,7 @@ body.semMed .soMed{display:none!important}
   <section id="t-aprender" hidden>
     <section class="card" id="aVideo">
       <h2>Vídeo: quantos cliques para a sua dose</h2>
-      <div class="sub">1 min e 47 s, com legendas.</div>
+      <div class="sub">1 min e 48 s, com legendas.</div>
       <video controls playsinline preload="metadata" poster="" id="vid">
         <source src="midia/cliques-semaglutida-narrado.mp4" type="video/mp4">
         <track kind="subtitles" srclang="pt-BR" label="Português" src="midia/cliques-semaglutida-narrado.vtt" default>
@@ -611,13 +611,13 @@ const nome = (Q.get("n") || "").trim().replace(/[^\p{L} '-]/gu, "").slice(0, 30)
 const KEY = "peso:" + cod;
 /* ---- parâmetros do tratamento (todos opcionais; vêm do Monitor de Peso) ---- */
 const PENS = {
-  w025: { nome: "Wegovy 0,25 mg", conc: 0.68, total: 1.02, max: 37 },
-  w05: { nome: "Wegovy 0,5 mg", conc: 1.34, total: 2.01, max: 37 },
-  w1: { nome: "Wegovy 1 mg", conc: 1.34, total: 4.02, max: 75 },
-  w17: { nome: "Wegovy 1,7 mg", conc: 2.27, total: 6.81, max: 75 },
-  w24: { nome: "Wegovy 2,4 mg", conc: 3.2, total: 9.6, max: 75 },
-  o05: { nome: "Ozempic 0,25/0,5 mg", conc: 1.34, total: 2.01, max: 37 },
-  o1: { nome: "Ozempic 1 mg", conc: 1.34, total: 4.02, max: 74 },
+  w025: { nome: "Semaglutida 0,25 mg", conc: 0.68, total: 1.02, max: 37 },
+  w05: { nome: "Semaglutida 0,5 mg", conc: 1.34, total: 2.01, max: 37 },
+  w1: { nome: "Semaglutida 1 mg", conc: 1.34, total: 4.02, max: 75 },
+  w17: { nome: "Semaglutida 1,7 mg", conc: 2.27, total: 6.81, max: 75 },
+  w24: { nome: "Semaglutida 2,4 mg", conc: 3.2, total: 9.6, max: 75 },
+  o05: { nome: "Semaglutida 0,25/0,5 mg (DM2)", conc: 1.34, total: 2.01, max: 37 },
+  o1: { nome: "Semaglutida 1 mg (DM2)", conc: 1.34, total: 4.02, max: 74 },
 };
 const numP = (k, lo, hi) => { const v = Number(String(Q.get(k) || "").replace(",", ".")); return isFinite(v) && v >= lo && v <= hi ? v : null; };
 const PENID = (Q.get("p") || "").trim();
