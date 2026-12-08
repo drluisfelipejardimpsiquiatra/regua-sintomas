@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Semaglutida: cliques e IMC</title>
+<meta name="claude:search" content="App de psicoeducação com duas abas: um simulador de caneta de semaglutida (Wegovy, Ozempic e genéricos) que converte a dose em mg no número de cliques do seletor, com contagem animada, treino de aplicação e comparação entre canetas, e uma calculadora de IMC para adultos e crianças com escala colorida, metas de perda de peso e frentes de tratamento. Visual de aplicativo de saúde em verde-petróleo.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday clinical: calm, precise, made for a patient sitting across the desk
+   IDEA the injector pen itself, turned into a counting instrument: every click is one drawn tick
+   PICTURE a large pen across a petrol-teal band, dial that turns, window with the count, row of click ticks below
+   COLOUR ground white / night #081a1d, band petrol #0e4b54, ink near-black teal, accent = each pen's strength colour
+   TYPE Outfit 800 for numbers and titles + Inter for text
+   LAYOUT laptop: band with title + pen + tick row, then result (big number) beside controls; phone: title, pen, number, controls */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#081a1d);--ink:light-dark(#0d2226,#e4f0ef);--mut:light-dark(#4d6468,#9ab4b6);--band:light-dark(#0e4b54,#0a2d33);--soft:light-dark(#eef5f4,#0f272b);--line:light-dark(#d5e3e1,#1f3d42);--acc:#e2525c;--ok:#16a37a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:Outfit,Inter,sans-serif;letter-spacing:-.02em}
+.band{padding-block:clamp(22px,3.4vw,52px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.hero{background:var(--band);color:#eaf6f4}
+.hero h1{font-size:clamp(30px,4.4vw,50px);line-height:1.05;margin:0 0 6px;text-wrap:balance}
+.hero p{margin:0;color:#b6d7d4;max-width:62ch}
+.pens{display:flex;flex-wrap:wrap;gap:14px;margin:20px 0 6px}
+.pen-b{font:600 15px Inter,sans-serif;color:#eaf6f4;background:rgba(255,255,255,.08);border:1.5px solid rgba(255,255,255,.22);border-radius:999px;padding:8px 14px;min-height:44px;cursor:pointer;display:flex;align-items:center;gap:8px}
+.pg{display:flex;flex-direction:column;gap:6px;width:100%}.pg>span{font-size:14px;color:#b6d7d4}.pgb{display:flex;flex-wrap:wrap;gap:8px}
+.pen-b small{font-weight:500;font-size:13px;opacity:.75}
+.esct{font-weight:700;margin:16px 0 0}
+.pen-b i{width:12px;height:12px;border-radius:50%;background:var(--c)}
+.pen-b[aria-pressed=true]{background:#fff;color:#0d2226;border-color:#fff}
+.pen-b:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #ffd166;outline-offset:2px}
+.fig{position:relative;margin:8px 0 0}
+#pen{width:100%;height:auto;display:block;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.hint{font-size:14px;color:#b6d7d4;margin:2px 0 0;text-align:right}
+.ticks{display:grid;gap:3px;margin-top:16px}
+.ticks b{height:22px;border-radius:4px;background:rgba(255,255,255,.12);transition:background .12s}
+.ticks b.on{background:var(--acc)}
+.ticks b.tg{box-shadow:0 0 0 2px #fff}
+.ticks b.five{height:30px;align-self:end}
+.tlab{display:flex;justify-content:space-between;font-size:13px;color:#b6d7d4;margin-top:6px}
+.main{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,4vw,56px);align-items:start}
+.res .num{font-size:clamp(84px,13vw,150px);line-height:.9;font-weight:800;color:var(--acc);font-variant-numeric:tabular-nums}
+.res .unit{font:700 clamp(22px,2.6vw,30px) Outfit,sans-serif;margin-left:6px}
+.res .sub{font-size:18px;margin:10px 0 4px}
+.res .sub strong{white-space:nowrap}
+.res .note{color:var(--mut);font-size:15px;margin:0}
+.state{margin-top:18px;padding:14px 16px;border-radius:14px;background:var(--soft);font-weight:600}
+.state.done{background:color-mix(in srgb,var(--ok) 16%,var(--bg));color:light-dark(#0b6e52,#6fe0b8)}
+.state.over{background:color-mix(in srgb,#e2525c 16%,var(--bg));color:light-dark(#a3242d,#ff9aa1)}
+.ctl{display:grid;gap:18px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+label.l{font-weight:600;display:block;margin-bottom:8px}
+.chip{font:600 15px Inter,sans-serif;background:var(--bg);color:var(--ink);border:1.5px solid var(--line);border-radius:10px;padding:9px 13px;min-height:44px;cursor:pointer;white-space:nowrap}
+.chip[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.mg{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+input[type=number]{font:600 18px Inter,sans-serif;width:8.5em;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;background:transparent}
+input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:8px;background:linear-gradient(90deg,var(--acc) var(--p,50%),var(--line) var(--p,50%))}
+input[type=range]::-moz-range-track{height:8px;border-radius:8px;background:linear-gradient(90deg,var(--acc) var(--p,50%),var(--line) var(--p,50%))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-10px;border-radius:50%;background:#fff;border:3px solid var(--acc);box-shadow:0 2px 6px rgba(0,0,0,.25)}
+input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:#fff;border:3px solid var(--acc)}
+.acts{display:flex;flex-wrap:wrap;gap:10px}
+.btn{font:700 16px Inter,sans-serif;border:0;border-radius:12px;padding:12px 18px;min-height:48px;cursor:pointer;background:var(--soft);color:var(--ink)}
+.btn.pri{background:var(--acc);color:#fff}
+.btn.go{background:var(--ok);color:#fff}
+.btn:disabled{opacity:.45;cursor:default}
+.lvl{display:flex;justify-content:space-between;gap:12px;font-size:15px;color:var(--mut);flex-wrap:wrap}
+.lvl strong{color:var(--ink)}
+h2{font-size:clamp(24px,2.6vw,32px);line-height:1.1;margin:0 0 6px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,56px)}
+.soft{background:var(--soft)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:600;color:var(--mut)}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:color-mix(in srgb,var(--acc) 8%,transparent)}
+tr.cur td{font-weight:700;color:var(--acc)}
+.scroll{overflow-x:auto}
+ol.steps{margin:0;padding:0;list-style:none;display:grid;gap:12px}
+ol.steps li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:start}
+ol.steps li span{width:44px;height:44px;border-radius:50%;background:var(--acc);color:#fff;font:800 20px Outfit,sans-serif;display:grid;place-items:center}
+.esc{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:8px;margin-top:14px}
+.esc div{border-radius:12px;padding:12px;background:var(--bg);border:1px solid var(--line)}
+.esc b{display:block;font:800 22px Outfit,sans-serif}
+.esc small{color:var(--mut);font-size:13px}
+.copy{width:100%;min-height:132px;font:15px/1.5 Inter,sans-serif;padding:12px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);resize:vertical}
+.small{font-size:14px;color:var(--mut)}
+.custom{display:none;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px;color:#eaf6f4}
+.custom.on{display:flex}
+.custom input{width:7em;font-size:16px;padding:8px 10px}
+.tabs{background:var(--band);display:flex;gap:6px;padding:12px max(5vw,16px) 0;position:sticky;top:0;z-index:5;border-bottom:1px solid rgba(255,255,255,.12)}
+.tabs a{color:#cfe5e2;text-decoration:none;font:600 16px Inter,sans-serif;padding:12px 18px;border-radius:12px 12px 0 0;min-height:44px}
+.tabs a[aria-current=page]{background:var(--bg);color:var(--ink)}
+.tabs a:focus-visible{outline:3px solid #ffd166}
+.imcTop{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,4vw,56px);margin-top:22px;align-items:start}
+.f2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.lh{display:block;font-weight:600;font-size:15px;margin-bottom:6px;color:#eaf6f4}
+.f2 input,.f2 select{width:100%;font:600 18px Inter,sans-serif;padding:10px 12px;border-radius:10px;border:1.5px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:#fff;min-height:48px}
+.f2 select option{color:#0d2226}
+.cm{border:0;padding:0;margin:16px 0 0;display:flex;flex-wrap:wrap;gap:8px}
+.cm label{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:10px;background:rgba(255,255,255,.08);font-size:15px;min-height:44px;cursor:pointer}
+.cm input{width:20px;height:20px;accent-color:#ffd166}
+.imcRes{position:relative}
+.seg{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+.segb{font:600 15px Inter,sans-serif;min-height:44px;padding:10px 14px;border-radius:10px;border:1.5px solid rgba(255,255,255,.3);background:transparent;color:#eaf6f4;cursor:pointer}
+.segb[aria-pressed=true]{background:#fff;color:#0d2226;border-color:#fff}
+.child .pin,.child .slab,.child .scale{opacity:.25}
+.pil{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:12px;margin-top:14px}
+.pil div{border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:var(--bg)}
+.pil b{display:block;font:700 18px Outfit,sans-serif;margin-bottom:4px}
+.pil p{margin:0;font-size:15px;color:var(--mut)}
+.refs{font-size:14px;color:var(--mut)}
+.refs a{color:inherit}
+.inum{font:800 clamp(80px,12vw,140px)/.9 Outfit,sans-serif;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.inum small{font:600 22px Inter,sans-serif;margin-left:8px;color:#b6d7d4;letter-spacing:0}
+.iclass{display:inline-block;margin:12px 0 26px;padding:8px 16px;border-radius:999px;font:700 20px Outfit,sans-serif;color:#0d2226;background:var(--ic,#ffd166)}
+.scale{display:flex;height:34px;border-radius:10px;overflow:hidden}
+.scale span{height:100%}
+.pin{position:relative;height:0}
+.pin b{position:absolute;top:-50px;width:6px;height:46px;margin-left:-3px;border-radius:3px;background:#fff;box-shadow:0 0 0 3px var(--band);transition:left .5s cubic-bezier(.3,1.4,.5,1)}
+.slab{position:relative;height:38px;font-size:13px;color:#b6d7d4;margin-top:6px}
+.pac .soloMed{display:none}
+.rce{margin-top:10px;padding:14px 16px;border-radius:14px;background:rgba(255,255,255,.08);display:grid;gap:8px}
+.rce .top{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.rce .top b{font:800 34px/1 Outfit,sans-serif;font-variant-numeric:tabular-nums}
+.rce .top span{font-weight:600}
+.rce .tag{padding:3px 10px;border-radius:999px;color:#0d2226;font-size:14px;font-weight:700}
+.rbar{position:relative;height:12px;border-radius:6px;background:linear-gradient(90deg,#4fd1a5 0 40%,#ffd166 40% 60%,#e2525c 60%)}
+.rbar i{position:absolute;top:-5px;width:5px;height:22px;margin-left:-2px;border-radius:3px;background:#fff;box-shadow:0 0 0 2px var(--band)}
+.rce small{color:#b6d7d4;font-size:13px}
+.slab span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.goals{display:grid;gap:10px;margin-top:12px}
+.g{display:grid;grid-template-columns:8.5em minmax(0,1fr) auto;gap:12px;align-items:center}
+.g .bar{height:26px;border-radius:8px;background:var(--soft);overflow:hidden}
+.g .bar i{display:block;height:100%;background:var(--gc,#16a37a);border-radius:8px}
+.g strong{white-space:nowrap;font-variant-numeric:tabular-nums}
+.g span{font-size:15px}
+@media(max-width:820px){.imcTop{grid-template-columns:minmax(0,1fr)}.imcRes{order:-1}}
+@media(max-width:600px){.slab span.alt{display:none}.g{grid-template-columns:7em minmax(0,1fr) auto}}
+@media(max-width:820px){.main,.two{grid-template-columns:minmax(0,1fr)}.hint{text-align:left}}
+@media(max-width:600px){.pgb{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.pen-b{font-size:14px;padding:6px 10px;border-radius:12px}.pen-b small{display:none}.pens{gap:10px;margin-top:14px}.pg>span{font-size:13px}.hero p{font-size:15px}table{font-size:13px}th,td{padding:7px 4px}.ticks{gap:2px}.ticks b{height:16px}.ticks b.five{height:22px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<nav class="tabs" aria-label="Seções"><a href="#caneta" data-v="caneta">Cliques da caneta</a><a href="#imc" data-v="imc">Calculadora de IMC</a></nav>
+<div id="vCan">
+<header class="band hero"><div class="wrap">
+  <h1>Quantos cliques para a sua dose</h1>
+  <p id="heroSub">Escolha a caneta, defina a dose e gire o seletor. Cada clique aparece contado na janela e na régua abaixo.</p>
+  <div class="pens" id="pens" role="group" aria-label="Caneta"></div>
+  <div class="custom" id="custom">
+    <label for="cConc">Concentração (mg/mL)</label><input id="cConc" type="number" step="0.01" min="0.1" value="1.34">
+    <label for="cVol">Volume (mL)</label><input id="cVol" type="number" step="0.1" min="0.5" value="3">
+    <label for="cMax">Máximo de cliques</label><input id="cMax" type="number" step="1" min="10" max="120" value="74">
+  </div>
+  <div class="fig">
+    <svg id="pen" viewBox="0 34 1000 186" role="img" aria-label="Caneta injetora: toque no seletor para girar um clique">
+      <defs>
+        <linearGradient id="gBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#e3ecec"/><stop offset="1" stop-color="#b7c8c9"/></linearGradient>
+        <linearGradient id="gDial" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f7f7"/><stop offset="1" stop-color="#8fa4a6"/></linearGradient>
+        <linearGradient id="gLiq" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9fbff"/><stop offset="1" stop-color="#9fd6e4"/></linearGradient>
+        <clipPath id="cDial"><rect x="836" y="58" width="96" height="114" rx="20"/></clipPath>
+        <clipPath id="cWin"><rect x="122" y="88" width="250" height="54" rx="12"/></clipPath>
+      </defs>
+      <ellipse cx="520" cy="200" rx="450" ry="12" fill="#000" opacity=".22"/>
+      <rect x="22" y="108" width="40" height="14" rx="4" fill="#9fb2b4"/>
+      <rect x="6" y="113" width="22" height="4" rx="2" fill="#c9d6d7" id="needle"/>
+      <rect x="54" y="78" width="40" height="74" rx="14" fill="#cfdcdd"/>
+      <rect x="80" y="60" width="760" height="110" rx="55" fill="url(#gBody)"/>
+      <rect x="110" y="66" width="690" height="14" rx="7" fill="#fff" opacity=".7"/>
+      <rect x="116" y="82" width="262" height="66" rx="16" fill="#3c5a5e" opacity=".22"/>
+      <g clip-path="url(#cWin)"><rect x="122" y="88" width="250" height="54" fill="#dbe9eb"/><rect id="liq" x="122" y="88" width="250" height="54" fill="url(#gLiq)"/><rect id="stopper" x="360" y="88" width="14" height="54" fill="#33474a"/></g>
+      <text x="247" y="166" text-anchor="middle" font-family="Inter" font-size="14" fill="#5d7477" id="liqTxt">medicamento restante</text>
+      <rect x="410" y="60" width="170" height="110" fill="var(--acc)" id="band"/>
+      <rect x="410" y="60" width="170" height="16" fill="#fff" opacity=".28"/>
+      <text x="495" y="112" text-anchor="middle" font-family="Outfit" font-weight="800" font-size="30" fill="#fff" id="penMg">1 mg</text>
+      <text x="495" y="138" text-anchor="middle" font-family="Inter" font-weight="600" font-size="15" fill="#fff" opacity=".9" id="penSub">semaglutida</text>
+      <rect x="632" y="74" width="150" height="82" rx="14" fill="#33474a"/>
+      <rect x="640" y="82" width="134" height="66" rx="10" fill="#fdfefe" id="win"/>
+      <text x="707" y="128" text-anchor="middle" font-family="Outfit" font-weight="800" font-size="44" fill="#0d2226" id="winN">0</text>
+      <text x="707" y="182" text-anchor="middle" font-family="Inter" font-size="14" fill="#cfe5e2" id="winL">contador</text>
+      <rect x="836" y="58" width="96" height="114" rx="20" fill="url(#gDial)"/>
+      <g clip-path="url(#cDial)"><g id="ridges"></g></g>
+      <rect x="836" y="58" width="96" height="114" rx="20" fill="none" stroke="#6b8285" stroke-width="2"/>
+      <rect x="930" y="88" width="44" height="54" rx="12" fill="#cfdcdd" id="btnEnd"/>
+      <rect x="934" y="92" width="36" height="10" rx="5" fill="#fff" opacity=".6"/>
+      <circle id="ring" cx="884" cy="115" r="76" fill="none" stroke="#ffd166" stroke-width="4" opacity="0"/>
+    </svg>
+    <p class="hint">Toque no seletor (à direita) ou use as setas do teclado para girar um clique.</p>
+  </div>
+  <div class="ticks" id="ticks" aria-hidden="true"></div>
+  <div class="tlab"><span>0</span><span id="tMax">74 cliques</span></div>
+</div></header>
+
+<main class="band"><div class="wrap main">
+  <section class="res" aria-live="polite">
+    <div><span class="num" id="bigN">37</span><span class="unit">cliques</span></div>
+    <p class="sub">para <strong id="dTxt">0,5 mg</strong> na caneta <strong id="pTxt">1 mg</strong></p>
+    <p class="note" id="realTxt">Dose real entregue: 0,496 mg · 1 clique = 0,0134 mg</p>
+    <div class="state" id="state">Gire o seletor até a janela mostrar 37.</div>
+  </section>
+  <section class="ctl">
+    <div><label class="l">Dose prescrita</label><div class="row" id="chips"></div></div>
+    <div class="mg"><label for="mgIn" class="l" style="margin:0">Outra dose (mg)</label><input id="mgIn" type="number" step="0.025" min="0" inputmode="decimal"></div>
+    <div><label class="l" for="rng">Ajuste fino, clique a clique: <span id="rngT"></span></label><input id="rng" type="range" min="1" max="74" step="1"></div>
+    <div class="acts">
+      <button class="btn pri" id="bDemo">Mostrar a contagem</button>
+      <button class="btn" id="bMinus" aria-label="Voltar um clique">− 1 clique</button>
+      <button class="btn" id="bPlus" aria-label="Girar um clique">+ 1 clique</button>
+      <button class="btn go" id="bInj">Aplicar</button>
+      <button class="btn" id="bZero">Zerar</button>
+    </div>
+    <div class="lvl"><span>Restante na caneta: <strong id="rem">4 mg</strong></span><span>Dá para <strong id="nDoses">8 aplicações</strong> nesta dose</span><button class="btn" id="bNew" style="min-height:40px;padding:8px 14px">Caneta nova</button></div>
+  </section>
+</div></main>
+
+<section class="band soft"><div class="wrap two">
+  <div>
+    <h2>Tabela de doses desta caneta</h2>
+    <p class="small">Toque em uma linha para treinar aquela dose. O número de cliques é arredondado para o clique inteiro mais próximo.</p>
+    <div class="scroll"><table><thead><tr><th>Dose</th><th>Cliques</th><th>Entregue</th><th>Aplicações</th></tr></thead><tbody id="tb"></tbody></table></div>
+  </div>
+  <div>
+    <h2>Como aplicar contando cliques</h2>
+    <ol class="steps">
+      <li><span>1</span><div>Agulha nova a cada aplicação. Em caneta nova, faça só uma vez a verificação de fluxo indicada no folheto.</div></li>
+      <li><span>2</span><div>Com o contador em zero, gire devagar e conte cada clique até o número combinado com o seu médico.</div></li>
+      <li><span>3</span><div>Se passar do número, gire para trás: o seletor também volta clique a clique, sem perder medicamento.</div></li>
+      <li><span>4</span><div>Aplique no abdome, coxa ou braço. Aperte o botão até o contador voltar a zero e mantenha por 6 segundos antes de retirar.</div></li>
+      <li><span>5</span><div>Mesmo dia da semana, uma vez por semana. Anote a dose e a data.</div></li>
+    </ol>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2 id="cmpH">A mesma dose em outras canetas</h2>
+  <p class="small">Útil na troca de caneta ou de marca: o que muda é a concentração, e com ela o número de cliques. Toque em uma linha para treinar nessa caneta.</p>
+  <div class="scroll"><table><thead><tr><th>Caneta</th><th>mg/mL</th><th>Cliques</th><th>Entregue</th></tr></thead><tbody id="cmp"></tbody></table></div>
+</div></section>
+
+<section class="band soft"><div class="wrap two">
+  <div>
+    <h2>Escalonamento usual</h2>
+    <p class="small">Sobe de 4 em 4 semanas conforme tolerância. A sua dose é a que o seu médico definir, que pode ficar em degraus intermediários.</p>
+    <p class="esct">Wegovy (obesidade): até 2,4 mg por semana</p>
+    <div class="esc" id="esc"></div>
+    <p class="esct">Ozempic (diabetes tipo 2): até 2 mg por semana</p>
+    <div class="esc" id="esc2"></div>
+    <p class="small">Desde maio de 2026 a Anvisa permite manutenção de até 7,2 mg por semana para adultos com IMC ≥ 30 sem resposta adequada a 2,4 mg por pelo menos 4 semanas.</p>
+  </div>
+  <div class="soloMed">
+    <h2>Orientação para enviar ao paciente</h2>
+    <textarea class="copy" id="msg" aria-label="Texto da orientação"></textarea>
+    <div class="acts" style="margin-top:10px"><button class="btn pri" id="bCopy">Copiar texto</button><span class="small" id="cpOk" style="align-self:center"></span></div>
+    <p class="small">Material educativo. A contagem por cliques é uma estratégia de ajuste fino fora das marcações impressas da caneta: confira a concentração no rótulo da caneta do paciente e combine a dose na consulta. Cada clique libera 0,01 mL; cliques = dose em mg ÷ (concentração × 0,01). Se a concentração da caixa não estiver entre as opções, use "Outra caneta" ou fale com quem prescreveu.</p>
+  </div>
+</div></section>
+
+</div>
+<div id="vImc" hidden>
+<header class="band hero"><div class="wrap">
+  <h1>Seu IMC e o que ele significa</h1>
+  <p>O índice de massa corporal relaciona peso e altura. É um ponto de partida para a conversa na consulta, não um julgamento sobre você.</p>
+  <div class="imcTop">
+    <div class="imcIn">
+      <div class="seg" role="group" aria-label="Faixa etária"><button class="segb" id="iAd" aria-pressed="true">Adulto (19 anos ou mais)</button><button class="segb" id="iCr" aria-pressed="false">Criança ou adolescente</button></div>
+      <div class="f2">
+        <div><label class="lh" for="iPeso">Peso (kg)</label><input id="iPeso" type="number" step="0.1" min="20" max="350" inputmode="decimal" value="98"></div>
+        <div><label class="lh" for="iAlt">Altura (cm)</label><input id="iAlt" type="number" step="1" min="100" max="230" inputmode="numeric" value="167"></div>
+        <div><label class="lh" for="iCint">Cintura (cm)</label><input id="iCint" type="number" step="1" min="40" max="250" inputmode="numeric" placeholder="opcional"></div>
+        <div><label class="lh" for="iSexo">Sexo</label><select id="iSexo"><option value="f">Feminino</option><option value="m">Masculino</option></select></div>
+      </div>
+      <fieldset class="cm"><legend class="lh">Condições associadas ao peso</legend>
+        <label><input type="checkbox" value="Hipertensão">Hipertensão</label>
+        <label><input type="checkbox" value="Diabetes tipo 2 ou pré-diabetes">Diabetes ou pré-diabetes</label>
+        <label><input type="checkbox" value="Colesterol ou triglicerídeos altos">Colesterol/triglicerídeos</label>
+        <label><input type="checkbox" value="Apneia do sono">Apneia do sono</label>
+        <label><input type="checkbox" value="Doença cardiovascular">Doença cardiovascular</label>
+        <label><input type="checkbox" value="Esteatose hepática">Gordura no fígado</label>
+      </fieldset>
+    </div>
+    <div class="imcRes">
+      <div class="inum"><span id="iVal">35,1</span><small>kg/m²</small></div>
+      <div class="iclass" id="iCls">Obesidade grau II</div>
+      <div class="scale" id="iScale"></div>
+      <div class="pin" id="iPin"><b></b></div>
+      <div class="slab" id="iLab"></div>
+      <div class="rce" id="iRce"></div>
+    </div>
+  </div>
+</div></header>
+<main class="band"><div class="wrap two">
+  <section>
+    <h2 id="iH">O que isso significa para você</h2>
+    <p id="iTxt"></p>
+    <div class="state" id="iElig"></div>
+    <p id="iCintTxt" class="small"></p>
+  </section>
+  <section>
+    <h2>Metas que já fazem diferença</h2>
+    <p class="small">Perder de 5% a 10% do peso já melhora pressão, glicemia, colesterol, sono e articulações.</p>
+    <div class="goals" id="iGoals"></div>
+  </section>
+</div></main>
+<section class="band soft"><div class="wrap two">
+  <div>
+    <h2>Faixas de IMC em adultos</h2>
+    <div class="scroll"><table><thead><tr><th>Classificação</th><th>IMC (kg/m²)</th><th>Para sua altura</th></tr></thead><tbody id="iTb"></tbody></table></div>
+    <p class="small">Classificação da Organização Mundial da Saúde para adultos. Não se aplica a gestantes, crianças e adolescentes; em idosos e em pessoas muito musculosas o IMC deve ser lido junto com a avaliação clínica.</p>
+  </div>
+  <div class="soloMed">
+    <h2>Resumo para enviar ao paciente</h2>
+    <textarea class="copy" id="iMsg" aria-label="Resumo do IMC"></textarea>
+    <div class="acts" style="margin-top:10px"><button class="btn pri" id="iCopy">Copiar texto</button><span class="small" id="iCpOk" style="align-self:center"></span></div>
+    <p class="small">O IMC não mede sozinho a saúde nem a distribuição da gordura. A decisão sobre tratamento, inclusive com medicamentos, é tomada em consulta.</p>
+  </div>
+</div></section>
+<section class="band"><div class="wrap">
+  <h2>O tratamento vai além da balança</h2>
+  <p class="small">Muitas coisas influenciam o peso, por isso o cuidado combina várias frentes, escolhidas conforme a sua saúde e as suas condições associadas.</p>
+  <div class="pil">
+    <div><b>Alimentação</b><p>Não existe dieta perfeita. Funciona o plano que você consegue manter e que protege contra o reganho de peso.</p></div>
+    <div><b>Saúde mental</b><p>Ansiedade, tristeza e estresse mudam o apetite. Comer para aliviar emoções é comum e tem tratamento: às vezes o que falta é apoio psicológico, não outra dieta.</p></div>
+    <div><b>Sono</b><p>Dormir pouco altera os hormônios da fome e da saciedade e deixa as escolhas mais difíceis. Ronco e pausas na respiração merecem investigação.</p></div>
+    <div><b>Atividade física</b><p>Exercício aeróbico e de força, mais movimento no dia a dia. A força ajuda a preservar músculo durante a perda de peso.</p></div>
+    <div><b>Medicamentos</b><p>Considerados com IMC ≥ 30, ou ≥ 27 com condições associadas. Alguns remédios, inclusive psiquiátricos, podem favorecer ganho de peso e entram na conversa.</p></div>
+    <div><b>Cirurgia bariátrica</b><p>Opção para IMC ≥ 40, ou ≥ 35 com condições associadas, após avaliação de equipe especializada.</p></div>
+  </div>
+</div></section>
+</div>
+
+<footer class="band soft"><div class="wrap refs">
+  <p><strong>Referências usadas neste app:</strong> conversor de doses de semaglutida do Dr. Diegomaier Nunes Neri (concentrações das canetas e cálculo por cliques) · calculadora de IMC da ABESO (classificação e orientação para crianças) · teste de IMC da Novocare (faixas e frentes de tratamento). Endereços: diegomaier.com/conversor-doses-semaglutida · abeso.org.br/calculadora-imc · novocare.com.br/teste-o-seu-imc</p>
+  <p>Material educativo. Não substitui avaliação, diagnóstico ou prescrição.</p>
+</div></footer>
+<script>
+{
+const DOSES=[0.1,0.125,0.15,0.2,0.25,0.3,0.375,0.4,0.5,0.6,0.75,0.8,1,1.25,1.5,1.7,2,2.4];
+const PENS=[
+ {id:'w025',g:'w',nome:'Wegovy 0,25 mg',rot:'0,25 mg',conc:0.68,vol:1.5,total:1,max:37,cor:'#2f9e8f'},
+ {id:'w05',g:'w',nome:'Wegovy 0,5 mg',rot:'0,5 mg',conc:1.34,vol:1.5,total:2,max:37,cor:'#d9485f'},
+ {id:'w1',g:'w',nome:'Wegovy 1 mg',rot:'1 mg',conc:1.34,vol:3,total:4,max:75,cor:'#8a5a2b'},
+ {id:'w17',g:'w',nome:'Wegovy 1,7 mg',rot:'1,7 mg',conc:2.27,vol:3,total:6.8,max:75,cor:'#1f7ae0'},
+ {id:'w24',g:'w',nome:'Wegovy 2,4 mg',rot:'2,4 mg',conc:3.2,vol:3,total:9.6,max:75,cor:'#5b3fc4'},
+ {id:'o05',g:'o',nome:'Ozempic 0,25/0,5 mg',rot:'0,5 mg',conc:1.34,vol:1.5,total:2,max:37,cor:'#e2525c'},
+ {id:'o1',g:'o',nome:'Ozempic 1 mg',rot:'1 mg',conc:1.34,vol:3,total:4,max:74,cor:'#9a6233'},
+ {id:'pc',g:'x',nome:'Outra caneta',rot:'',conc:1.34,vol:3,total:4.02,max:75,cor:'#e0892a'}
+];
+const GRP={w:'Wegovy · Poviztra (obesidade)',o:'Ozempic · Extensior · Ozivy e similares (1,34 mg/mL)',x:'Outra marca: use a concentração da caixa'};
+const $=id=>document.getElementById(id);
+const fmt=(n,d=3)=>(+n.toFixed(d)).toLocaleString('pt-BR',{maximumFractionDigits:d});
+let st={pen:'w24',target:75,mg:2.4,cur:0,rem:{}};
+try{Object.assign(st,JSON.parse(localStorage.getItem('semaCliques')||'{}'))}catch(e){}
+const QS=new URLSearchParams(location.search),qP=QS.get('p'),qMg=parseFloat(String(QS.get('mg')||'').replace(',','.')),qN=(QS.get('n')||'').trim().slice(0,40);
+if(qP&&PENS.some(p=>p.id===qP)&&qMg>0&&qMg<=8){st.pen=qP;st.mg=qMg}
+st.cur=0;
+const pen=()=>PENS.find(p=>p.id===st.pen)||PENS[4];
+const dosesOf=p=>DOSES.filter(d=>clicksFor(p,d)<=p.max&&d<=p.max*perClick(p)+0.02);
+const perClick=p=>p.conc*0.01;
+const clicksFor=(p,mg)=>Math.max(1,Math.round(mg/perClick(p)));
+if(!PENS.some(p=>p.id===st.pen))st.pen='w24';if(st.mg>0)st.target=Math.min(pen().max,clicksFor(pen(),st.mg));
+const remOf=p=>st.rem[p.id]??p.total;
+const save=()=>{try{localStorage.setItem('semaCliques',JSON.stringify({pen:st.pen,target:st.target,mg:st.mg,rem:st.rem}))}catch(e){}};
+let actx=null;
+const tick=(hi)=>{try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();const o=actx.createOscillator(),g=actx.createGain(),t=actx.currentTime;o.type='square';o.frequency.value=hi?2600:1800;g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+.03);o.connect(g).connect(actx.destination);o.start(t);o.stop(t+.035)}catch(e){}try{navigator.vibrate&&navigator.vibrate(8)}catch(e){}};
+const chime=()=>{try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();[880,1320].forEach((f,i)=>{const o=actx.createOscillator(),g=actx.createGain(),t=actx.currentTime+i*.12;o.frequency.value=f;g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+.35);o.connect(g).connect(actx.destination);o.start(t);o.stop(t+.4)})}catch(e){}};
+const ridges=$('ridges');
+ridges.innerHTML=Array.from({length:14},(_,i)=>`<rect x="836" y="${40+i*12}" width="96" height="5" fill="#5f777a" opacity=".55"/>`).join('');
+let busy=false,timer=null;
+function renderPens(){
+  $('pens').innerHTML=Object.keys(GRP).map(g=>`<div class="pg"><span>${GRP[g]}</span><div class="pgb">${PENS.filter(p=>p.g===g).map(p=>`<button class="pen-b" data-p="${p.id}" style="--c:${p.cor}" aria-pressed="${p.id===st.pen}"><i></i>${p.nome}<small>${fmt(p.conc,2)} mg/mL</small></button>`).join('')}</div></div>`).join('');
+}
+function renderTicks(){
+  const p=pen();
+  $('ticks').style.gridTemplateColumns=`repeat(${p.max},minmax(0,1fr))`;
+  $('ticks').innerHTML=Array.from({length:p.max},(_,i)=>`<b class="${(i+1)%5===0?'five':''}"></b>`).join('');
+  $('tMax').textContent=p.max+' cliques';
+}
+function paintTicks(){
+  [...$('ticks').children].forEach((b,i)=>{b.classList.toggle('on',i<st.cur);b.classList.toggle('tg',i===st.target-1)});
+}
+function updView(){
+  const p=pen(),mg=st.cur*perClick(p);
+  $('winN').textContent=st.cur;
+  $('ridges').setAttribute('transform',`translate(0 ${-(st.cur%2)*6})`);
+  $('winL').textContent=st.cur?fmt(mg)+' mg':'contador';
+  paintTicks();
+  const s=$('state');s.className='state';
+  if(st.cur===0)s.textContent=`Gire o seletor até a janela mostrar ${st.target}.`;
+  else if(st.cur<st.target)s.textContent=`${st.cur} de ${st.target}. Faltam ${st.target-st.cur} clique${st.target-st.cur>1?'s':''}.`;
+  else if(st.cur===st.target){s.textContent=`Dose pronta: ${st.target} cliques. Pode aplicar.`;s.classList.add('done')}
+  else{s.textContent=`Passou ${st.cur-st.target} clique${st.cur-st.target>1?'s':''}. Gire para trás até ${st.target}.`;s.classList.add('over')}
+  $('ring').setAttribute('opacity',st.cur===st.target?'1':'0');
+}
+function render(){
+  const p=pen(),mgR=st.target*perClick(p),mgT=(st.mg&&clicksFor(p,st.mg)===st.target)?st.mg:mgR;
+  document.documentElement.style.setProperty('--acc',p.cor);
+  $('band').setAttribute('fill',p.cor);
+  $('penMg').textContent=p.id==='pc'?fmt(p.conc,2)+'/mL':p.rot;
+  $('penSub').textContent=fmt(p.conc,2)+' mg/mL';
+  $('bigN').textContent=st.target;
+  $('dTxt').textContent=fmt(mgT,3)+' mg';
+  $('pTxt').textContent=p.nome;
+  $('realTxt').textContent=`Entregue de fato: ${fmt(mgR)} mg · 1 clique = ${fmt(perClick(p),4)} mg (0,01 mL) · ${st.target} cliques = ${fmt(st.target*0.01,2)} mL`;
+  const r=$('rng');r.max=p.max;r.value=st.target;r.style.setProperty('--p',((st.target-1)/(p.max-1)*100)+'%');
+  $('rngT').textContent=`${st.target} cliques = ${fmt(mgT)} mg`;
+  if(document.activeElement!==$('mgIn'))$('mgIn').value=+mgT.toFixed(3);
+  $('chips').innerHTML=dosesOf(p).map(d=>`<button class="chip" data-mg="${d}" aria-pressed="${clicksFor(p,d)===st.target}">${fmt(d)} mg</button>`).join('');
+  const rem=remOf(p),n=Math.floor(rem/mgT+1e-9);
+  $('rem').textContent=fmt(rem,2)+' mg';
+  $('nDoses').textContent=n+' aplicaç'+(n===1?'ão':'ões');
+  const frac=Math.max(0,Math.min(1,rem/p.total));
+  $('liq').setAttribute('width',250*frac);$('stopper').setAttribute('x',122+250*frac-4);
+  $('liqTxt').textContent=`restam ${fmt(rem,2)} mg`;
+  $('tb').innerHTML=dosesOf(p).map(d=>{const c=clicksFor(p,d);return `<tr data-c="${c}" data-mg="${d}" class="${c===st.target?'cur':''}"><td>${fmt(d)} mg</td><td>${c}</td><td>${fmt(c*perClick(p))} mg</td><td>${Math.floor(p.total/(c*perClick(p))+1e-9)}</td></tr>`}).join('');
+  $('custom').classList.toggle('on',p.id==='pc');
+  $('esc').innerHTML=[['0,25 mg','semanas 1 a 4'],['0,5 mg','semanas 5 a 8'],['1 mg','semanas 9 a 12'],['1,7 mg','semanas 13 a 16'],['2,4 mg','manutenção a partir da 17ª']].map(([a,b])=>`<div><b>${a}</b><small>${b}</small></div>`).join('');
+  $('esc2').innerHTML=[['0,25 mg','semanas 1 a 4'],['0,5 mg','a partir da 5ª'],['1 mg','se precisar de mais controle'],['2 mg','dose máxima']].map(([a,b])=>`<div><b>${a}</b><small>${b}</small></div>`).join('');
+  const mgC=st.mg||mgT;
+  $('cmp').innerHTML=PENS.filter(q=>q.id!=='pc'||p.id==='pc').map(q=>{const c=Math.round(mgC/perClick(q)),ok=c>=1&&c<=q.max;return `<tr data-p="${q.id}" class="${q.id===p.id?'cur':''}"><td>${q.nome}</td><td>${fmt(q.conc,2)}</td><td>${ok?c:'—'}</td><td>${ok?fmt(c*perClick(q))+' mg':'acima do máximo da caneta'}</td></tr>`}).join('');
+  $('cmpH').textContent=`A mesma dose, ${fmt(mgC)} mg, em outras canetas`;
+  $('msg').value=`Sua dose de semaglutida: ${fmt(mgT)} mg por semana.\nNa caneta ${p.nome} (${fmt(p.conc,2)} mg/mL), isso corresponde a ${st.target} cliques no seletor.\n\nComo fazer: agulha nova, contador em zero, gire contando ${st.target} cliques e confira o número na janela. Aplique, aperte até voltar a zero e segure por 6 segundos.\nCada caneta rende cerca de ${Math.floor(p.total/mgT+1e-9)} aplicações nesta dose.\nQualquer dúvida, fale conosco antes da próxima aplicação.`;
+  updView();save();
+}
+function setTarget(c,mg){stop();const p=pen();st.target=Math.max(1,Math.min(p.max,c));st.mg=mg||st.target*perClick(p);st.cur=0;render()}
+function step(d){
+  const p=pen(),n=st.cur+d;
+  if(n<0||n>p.max)return;
+  st.cur=n;tick(n===st.target);updView();if(n===st.target&&d>0)chime();
+}
+function stop(){clearInterval(timer);timer=null;busy=false;$('bDemo').textContent='Mostrar a contagem';['bInj','bPlus','bMinus'].forEach(i=>$(i).disabled=false)}
+$('pens').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;const mg=st.mg;st.pen=b.dataset.p;renderPens();renderTicks();setTarget(clicksFor(pen(),mg),mg)});
+$('chips').addEventListener('click',e=>{const b=e.target.closest('[data-mg]');if(b)setTarget(clicksFor(pen(),+b.dataset.mg),+b.dataset.mg)});
+$('cmp').addEventListener('click',e=>{const r=e.target.closest('tr');if(!r||r.dataset.p===st.pen)return;const mg=st.mg;st.pen=r.dataset.p;renderPens();renderTicks();setTarget(clicksFor(pen(),mg),mg);scrollTo({top:0,behavior:'smooth'})});
+$('tb').addEventListener('click',e=>{const r=e.target.closest('tr');if(r)setTarget(+r.dataset.c,+r.dataset.mg)});
+$('rng').addEventListener('input',e=>setTarget(+e.target.value));
+$('mgIn').addEventListener('change',e=>{const v=parseFloat(String(e.target.value).replace(',','.'));if(v>0)setTarget(clicksFor(pen(),v),v)});
+$('pen').addEventListener('click',()=>{if(!busy)step(1)});
+$('bPlus').addEventListener('click',()=>step(1));
+$('bMinus').addEventListener('click',()=>step(-1));
+$('bZero').addEventListener('click',()=>{stop();st.cur=0;updView()});
+document.addEventListener('keydown',e=>{if(e.target.matches('input,textarea,select')||$('vCan').hidden)return;if(e.key==='ArrowRight'||e.key==='ArrowUp'){e.preventDefault();if(!busy)step(1)}if(e.key==='ArrowLeft'||e.key==='ArrowDown'){e.preventDefault();if(!busy)step(-1)}});
+const fast=matchMedia('(prefers-reduced-motion: reduce)').matches;
+$('bDemo').addEventListener('click',()=>{
+  if(timer){stop();return}
+  busy=true;st.cur=0;updView();$('bDemo').textContent='Parar';['bInj','bPlus','bMinus'].forEach(i=>$(i).disabled=true);
+  timer=setInterval(()=>{if(st.cur>=st.target){stop();return}step(1)},fast?40:Math.max(70,Math.min(220,9000/st.target)));
+});
+$('bInj').addEventListener('click',()=>{
+  if(busy)return;const p=pen();
+  const s=$('state');
+  if(st.cur===0){s.className='state';s.textContent='Primeiro gire o seletor até a dose.';return}
+  if(st.cur!==st.target){s.className='state over';s.textContent=`O contador está em ${st.cur}, e a dose combinada é ${st.target}. Ajuste antes de aplicar.`;return}
+  const mg=st.cur*perClick(p);
+  if(mg>remOf(p)+1e-9){s.className='state over';s.textContent='Não há medicamento suficiente nesta caneta para a dose inteira. Use uma caneta nova.';return}
+  busy=true;['bInj','bPlus','bMinus','bDemo'].forEach(i=>$(i).disabled=true);
+  timer=setInterval(()=>{
+    if(st.cur>0){st.cur--;$('winN').textContent=st.cur;paintTicks();$('ring').setAttribute('opacity','0');$('state').className='state';$('state').textContent='Botão pressionado: o contador volta até zero…';return}
+    clearInterval(timer);
+    st.rem[p.id]=+(remOf(p)-mg).toFixed(4);render();
+    let k=6;const s2=$('state');s2.className='state';s2.textContent=`Contador em zero. Mantenha a agulha: ${k} s`;
+    timer=setInterval(()=>{k--;if(k>0){s2.textContent=`Contador em zero. Mantenha a agulha: ${k} s`;tick(false);return}
+      stop();$('bDemo').disabled=false;s2.className='state done';s2.textContent=`Aplicação concluída: ${fmt(mg)} mg. Pode retirar a agulha e descartá-la.`;chime()},1000);
+  },fast?15:45);
+});
+$('bNew').addEventListener('click',()=>{stop();const p=pen();st.rem[p.id]=p.total;st.cur=0;render()});
+['cConc','cVol','cMax'].forEach(id=>$(id).addEventListener('change',()=>{
+  const p=PENS.find(q=>q.id==='pc'),mg=st.mg;
+  p.conc=Math.max(.1,parseFloat($('cConc').value)||1.34);p.vol=Math.max(.5,parseFloat($('cVol').value)||3);p.max=Math.max(10,Math.min(120,parseInt($('cMax').value)||74));p.total=+(p.conc*p.vol).toFixed(2);
+  st.rem[p.id]=p.total;renderTicks();setTarget(clicksFor(p,mg),mg);
+}));
+$('bCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('msg').value);$('cpOk').textContent='Copiado.'}catch(e){$('msg').select();$('cpOk').textContent='Selecionado: use Ctrl+C.'}});
+renderPens();renderTicks();render();
+if(qN||(qP&&qMg>0)){document.body.classList.add("pac");const pp=pen();$('heroSub').textContent=`${qN?qN+', esta':'Esta'} é a sua dose combinada na consulta: ${fmt(st.mg)} mg na caneta ${pp.nome}, que dá ${st.target} cliques. Toque em “Mostrar a contagem” para ver, ou gire o seletor para treinar.`}
+const CL=[
+ {n:'Abaixo do peso',a:0,b:18.5,c:'#7cc6f2',t:'O peso está abaixo do esperado para a sua altura. Vale investigar alimentação, apetite, sono, humor e possíveis efeitos de medicamentos.'},
+ {n:'Peso adequado',a:18.5,b:25,c:'#4fd1a5',t:'O peso está na faixa considerada adequada para a sua altura. O foco é manter hábitos que protegem o corpo e a mente.'},
+ {n:'Sobrepeso',a:25,b:30,c:'#ffd166',t:'O peso está acima da faixa adequada. Nesta fase, ajustes de rotina costumam ter grande efeito, principalmente se houver pressão, glicemia ou colesterol alterados.'},
+ {n:'Obesidade grau I',a:30,b:35,c:'#ffa25c',t:'A obesidade é uma doença crônica, com componentes biológicos, e não falta de força de vontade. Ela aumenta o risco de diabetes, pressão alta, apneia do sono e dores articulares, e pode interferir no humor e na ansiedade. Tem tratamento eficaz.'},
+ {n:'Obesidade grau II',a:35,b:40,c:'#ff7a6b',t:'Neste grau o risco para a saúde é alto. A obesidade é uma doença crônica que envolve apetite, saciedade e metabolismo, além de sono, estresse e alguns medicamentos. O tratamento combina hábitos, acompanhamento e, quando indicado, medicação, e os resultados costumam ser bem maiores do que com esforço isolado.'},
+ {n:'Obesidade grau III',a:40,b:99,c:'#e2525c',t:'Neste grau o risco para a saúde é muito alto, e o tratamento merece prioridade. É uma doença crônica, não um defeito de caráter. Existem opções eficazes: mudanças de rotina, medicamentos e, em alguns casos, cirurgia, decididas junto com a equipe.'}];
+const LO=15,HI=45,pos=v=>Math.max(0,Math.min(100,(v-LO)/(HI-LO)*100));
+$('iScale').innerHTML=CL.map(c=>`<span style="width:${pos(Math.min(c.b,HI))-pos(Math.max(c.a,LO))}%;background:${c.c}"></span>`).join('');
+$('iLab').innerHTML=[18.5,25,30,35,40].map((v,i)=>`<span class="${i%2?'alt':''}" style="left:${pos(v)}%">${fmt(v,1)}</span>`).join('');
+const num=id=>parseFloat(String($(id).value).replace(',','.'));
+try{const s=JSON.parse(localStorage.getItem('semaImc')||'{}');['iPeso','iAlt','iCint','iSexo'].forEach(k=>{if(s[k]!=null)$(k).value=s[k]});(s.cm||[]).forEach(v=>{const x=document.querySelector(`.cm input[value="${v}"]`);if(x)x.checked=true})}catch(e){}
+let kid=false;
+$('iAd').addEventListener('click',()=>{kid=false;$('iAd').setAttribute('aria-pressed','true');$('iCr').setAttribute('aria-pressed','false');imc()});
+$('iCr').addEventListener('click',()=>{kid=true;$('iCr').setAttribute('aria-pressed','true');$('iAd').setAttribute('aria-pressed','false');imc()});
+function rceTxt(w,h){if(!(w>0&&h>1))return null;const r=w/(h*100);const [c,l,t]=r>=0.6?['#e2525c','risco alto','A gordura está concentrada na barriga: risco alto para coração, pressão e diabetes.']:r>=0.5?['#ffd166','risco aumentado','A cintura passou da metade da altura: risco aumentado para coração, pressão e diabetes.']:['#4fd1a5','saudável','A cintura está abaixo da metade da altura.'];return {r,c,l,t}}
+function rce(w,h){const x=rceTxt(w,h),el=$('iRce');if(!x){el.innerHTML='<div class="top"><span>Relação cintura/altura</span></div><small>Informe a cintura (na altura do umbigo, ao fim de uma expiração normal) para calcular. A regra é simples: a cintura deve medir menos da metade da altura.</small>';return}const pos=Math.max(0,Math.min(100,(x.r-0.3)/0.5*100));el.innerHTML=`<div class="top"><span>Cintura/altura</span><b>${fmt(x.r,2)}</b><span class="tag" style="background:${x.c}">${x.l}</span></div><div class="rbar"><i style="left:${pos}%"></i></div><small>${x.t} Saudável abaixo de 0,5 · aumentado de 0,5 a 0,59 · alto a partir de 0,6. Para ficar abaixo de 0,5: cintura menor que ${fmt(h*50,0)} cm.</small>`}
+function imc(){
+  const p=num('iPeso'),h=num('iAlt')/100,w=num('iCint'),sx=$('iSexo').value;
+  const cm=[...document.querySelectorAll('.cm input:checked')].map(x=>x.value);
+  try{localStorage.setItem('semaImc',JSON.stringify({iPeso:$('iPeso').value,iAlt:$('iAlt').value,iCint:$('iCint').value,iSexo:sx,cm}))}catch(e){}
+  if(!(p>20&&h>1)){$('iVal').textContent='–';$('iCls').textContent='Informe peso e altura';return}
+  rce(w,h);
+  const v=p/(h*h),c=CL.find(c=>v>=c.a&&v<c.b)||CL[5];
+  $('iVal').textContent=fmt(v,1);$('iCls').textContent=c.n;$('iCls').style.setProperty('--ic',c.c);
+  document.querySelector('.imcRes').classList.toggle('child',kid);
+  if(kid){$('iCls').textContent='Avaliar na curva de crescimento';$('iCls').style.setProperty('--ic','#cfe5e2');$('iH').textContent='Em crianças e adolescentes o IMC é lido de outro jeito';$('iTxt').textContent='Até os 19 anos, o mesmo número de IMC significa coisas diferentes conforme idade e sexo. A classificação usa as curvas de crescimento da OMS (IMC por idade), com avaliação do pediatra ou do endocrinologista. As faixas de adulto abaixo não se aplicam.';$('iElig').className='state';$('iElig').textContent='Leve este valor de IMC, a idade exata e o sexo para avaliação nas curvas da OMS.';$('iCintTxt').textContent='';$('iGoals').innerHTML='<p class="small">Metas de peso em crianças e adolescentes são definidas pelo pediatra, levando em conta o crescimento.</p>';$('iMsg').value=`IMC calculado: ${fmt(v,1)} kg/m² (${fmt(p,1)} kg e ${fmt(h*100,0)} cm).${rceTxt(w,h)?` Relação cintura/altura: ${fmt(w/(h*100),2)} (acima de 0,5 indica risco aumentado também em crianças a partir de 6 anos).`:''}\nEm crianças e adolescentes, esse valor precisa ser avaliado nas curvas de crescimento da OMS, conforme idade e sexo. Vamos conversar sobre isso na próxima consulta.`;return}
+  $('iPin').firstElementChild.style.left=pos(v)+'%';
+  $('iH').textContent=`${c.n}: o que isso significa para você`;$('iTxt').textContent=c.t;
+  const el=$('iElig');el.className='state';
+  if(v>=30)el.textContent='Pelos critérios de bula, IMC a partir de 30 já permite considerar tratamento com medicamento para obesidade, como a semaglutida. A indicação é avaliada em consulta.';
+  else if(v>=27&&cm.length)el.textContent=`IMC entre 27 e 30 com ${cm.join(', ').toLowerCase()}: pelos critérios de bula, isso já permite considerar tratamento com medicamento. A indicação é avaliada em consulta.`;
+  else if(v>=27)el.textContent='Com IMC entre 27 e 30, o tratamento com medicamento é considerado quando há alguma condição associada ao peso, como pressão alta, diabetes, colesterol alto ou apneia.';
+  else if(v>=25)el.textContent='Nesta faixa, o primeiro passo é ajustar rotina, sono e alimentação, com acompanhamento.';
+  else el.textContent='Sem indicação de medicamento para perda de peso nesta faixa.';
+  const [r1,r2]=sx==='m'?[94,102]:[80,88];
+  $('iCintTxt').textContent=w>0?(w>=r2?`Cintura de ${w} cm: risco cardiometabólico muito aumentado (a partir de ${r2} cm).`:w>=r1?`Cintura de ${w} cm: risco cardiometabólico aumentado (a partir de ${r1} cm).`:`Cintura de ${w} cm: abaixo do limite de risco (${r1} cm).`):`Medir a cintura ajuda: o risco aumenta a partir de ${r1} cm e fica muito aumentado a partir de ${r2} cm.`;
+  const G=[[5,'Perder 5%'],[10,'Perder 10%'],[15,'Perder 15%']].map(([k,l])=>({l,kg:p*k/100,alvo:p*(1-k/100),c:'#16a37a'}));
+  if(v>=30)G.push({l:'IMC abaixo de 30',kg:p-29.9*h*h,alvo:29.9*h*h,c:'#1f7ae0'});
+  if(v>=25)G.push({l:'IMC abaixo de 25',kg:p-24.9*h*h,alvo:24.9*h*h,c:'#0e4b54'});
+  const mx=Math.max(...G.map(g=>g.kg));
+  $('iGoals').innerHTML=G.map(g=>`<div class="g"><span>${g.l}</span><div class="bar"><i style="width:${g.kg/mx*100}%;--gc:${g.c}"></i></div><strong>−${fmt(g.kg,1)} kg → ${fmt(g.alvo,1)} kg</strong></div>`).join('');
+  $('iTb').innerHTML=CL.map(k=>`<tr class="${k===c?'cur':''}"><td>${k.n}</td><td>${k.a===0?'abaixo de 18,5':k.b===99?'40 ou mais':fmt(k.a,1)+' a '+fmt(k.b-0.1,1)}</td><td>${k.a===0?'até '+fmt(18.5*h*h-0.1,1)+' kg':k.b===99?fmt(40*h*h,1)+' kg ou mais':fmt(k.a*h*h,1)+' a '+fmt(k.b*h*h-0.1,1)+' kg'}</td></tr>`).join('');
+  $('iMsg').value=`Seu IMC hoje: ${fmt(v,1)} kg/m² (${c.n.replace(/^O/,"o")}), com ${fmt(p,1)} kg e ${fmt(h*100,0)} cm.${rceTxt(w,h)?`\nRelação cintura/altura: ${fmt(w/(h*100),2)} (${rceTxt(w,h).l}). O ideal é a cintura medir menos da metade da altura, ou seja, menos de ${fmt(h*50,0)} cm.`:''}\n\nUma perda de 5% (${fmt(p*.05,1)} kg) já traz benefícios para pressão, glicemia, colesterol e sono. Uma meta de 10% seria chegar a ${fmt(p*.9,1)} kg.\n\nO IMC é só um ponto de partida: vamos conversar sobre o plano na próxima consulta.`;
+}
+document.querySelector('#vImc').addEventListener('input',e=>{if(e.target.closest('.imcIn'))imc()});
+$('iCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('iMsg').value);$('iCpOk').textContent='Copiado.'}catch(e){$('iMsg').select();$('iCpOk').textContent='Selecionado: use Ctrl+C.'}});
+function route(){const v=location.hash==='#imc'?'imc':'caneta';$('vCan').hidden=v!=='caneta';$('vImc').hidden=v!=='imc';document.querySelectorAll('.tabs a').forEach(a=>a.setAttribute('aria-current',a.dataset.v===v?'page':'false'));if(v==='imc')imc()}
+addEventListener('hashchange',route);route();
+
+}
+</script>
+</body>
+</html>
