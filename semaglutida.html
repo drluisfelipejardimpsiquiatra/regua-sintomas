@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Semaglutida: cliques e IMC</title>
-<meta name="claude:search" content="App de psicoeducação com duas abas: um simulador de caneta de semaglutida (Wegovy, Ozempic e genéricos) que converte a dose em mg no número de cliques do seletor, com contagem animada, treino de aplicação e comparação entre canetas, e uma calculadora de IMC para adultos e crianças com escala colorida, metas de perda de peso e frentes de tratamento. Visual de aplicativo de saúde em verde-petróleo.">
+<meta name="claude:search" content="App de psicoeducação com duas abas: um simulador de caneta de semaglutida que converte a dose em mg no número de cliques do seletor, com contagem animada, treino de aplicação e comparação entre canetas, e uma calculadora de IMC para adultos e crianças com escala colorida, metas de perda de peso e frentes de tratamento. Visual de aplicativo de saúde em verde-petróleo.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -240,7 +240,7 @@ ol.steps li span{width:44px;height:44px;border-radius:50%;background:var(--acc);
 
 <section class="band"><div class="wrap">
   <h2 id="cmpH">A mesma dose em outras canetas</h2>
-  <p class="small">Útil na troca de caneta ou de marca: o que muda é a concentração, e com ela o número de cliques. Toque em uma linha para treinar nessa caneta.</p>
+  <p class="small">Útil na troca de caneta: o que muda é a concentração, e com ela o número de cliques. Toque em uma linha para treinar nessa caneta.</p>
   <div class="scroll"><table><thead><tr><th>Caneta</th><th>mg/mL</th><th>Cliques</th><th>Entregue</th></tr></thead><tbody id="cmp"></tbody></table></div>
 </div></section>
 
@@ -248,9 +248,9 @@ ol.steps li span{width:44px;height:44px;border-radius:50%;background:var(--acc);
   <div>
     <h2>Escalonamento usual</h2>
     <p class="small">Sobe de 4 em 4 semanas conforme tolerância. A sua dose é a que o seu médico definir, que pode ficar em degraus intermediários.</p>
-    <p class="esct">Wegovy (obesidade): até 2,4 mg por semana</p>
+    <p class="esct">Semaglutida para obesidade: até 2,4 mg por semana</p>
     <div class="esc" id="esc"></div>
-    <p class="esct">Ozempic (diabetes tipo 2): até 2 mg por semana</p>
+    <p class="esct">Semaglutida para diabetes tipo 2: até 2 mg por semana</p>
     <div class="esc" id="esc2"></div>
     <p class="small">Desde maio de 2026 a Anvisa permite manutenção de até 7,2 mg por semana para adultos com IMC ≥ 30 sem resposta adequada a 2,4 mg por pelo menos 4 semanas.</p>
   </div>
@@ -260,6 +260,15 @@ ol.steps li span{width:44px;height:44px;border-radius:50%;background:var(--acc);
     <div class="acts" style="margin-top:10px"><button class="btn pri" id="bCopy">Copiar texto</button><span class="small" id="cpOk" style="align-self:center"></span></div>
     <p class="small">Material educativo. A contagem por cliques é uma estratégia de ajuste fino fora das marcações impressas da caneta: confira a concentração no rótulo da caneta do paciente e combine a dose na consulta. Cada clique libera 0,01 mL; cliques = dose em mg ÷ (concentração × 0,01). Se a concentração da caixa não estiver entre as opções, use "Outra caneta" ou fale com quem prescreveu.</p>
   </div>
+</div></section>
+
+<section class="band" id="sVideo"><div class="wrap">
+  <h2>Vídeo: quantos cliques para a sua dose</h2>
+  <p class="small">1 min e 48 s, narrado e com legendas. Aplicação uma vez por semana, toda quinta-feira.</p>
+  <video controls playsinline preload="metadata" style="width:100%;max-width:420px;display:block;margin:12px auto 0;border-radius:14px;background:#000;max-height:80vh">
+    <source src="midia/cliques-semaglutida-narrado.mp4" type="video/mp4">
+    <track kind="subtitles" srclang="pt-BR" label="Português" src="midia/cliques-semaglutida-narrado.vtt" default>
+  </video>
 </div></section>
 
 </div>
@@ -343,16 +352,16 @@ ol.steps li span{width:44px;height:44px;border-radius:50%;background:var(--acc);
 {
 const DOSES=[0.1,0.125,0.15,0.2,0.25,0.3,0.375,0.4,0.5,0.6,0.75,0.8,1,1.25,1.5,1.7,2,2.4];
 const PENS=[
- {id:'w025',g:'w',nome:'Wegovy 0,25 mg',rot:'0,25 mg',conc:0.68,vol:1.5,total:1,max:37,cor:'#2f9e8f'},
- {id:'w05',g:'w',nome:'Wegovy 0,5 mg',rot:'0,5 mg',conc:1.34,vol:1.5,total:2,max:37,cor:'#d9485f'},
- {id:'w1',g:'w',nome:'Wegovy 1 mg',rot:'1 mg',conc:1.34,vol:3,total:4,max:75,cor:'#8a5a2b'},
- {id:'w17',g:'w',nome:'Wegovy 1,7 mg',rot:'1,7 mg',conc:2.27,vol:3,total:6.8,max:75,cor:'#1f7ae0'},
- {id:'w24',g:'w',nome:'Wegovy 2,4 mg',rot:'2,4 mg',conc:3.2,vol:3,total:9.6,max:75,cor:'#5b3fc4'},
- {id:'o05',g:'o',nome:'Ozempic 0,25/0,5 mg',rot:'0,5 mg',conc:1.34,vol:1.5,total:2,max:37,cor:'#e2525c'},
- {id:'o1',g:'o',nome:'Ozempic 1 mg',rot:'1 mg',conc:1.34,vol:3,total:4,max:74,cor:'#9a6233'},
+ {id:'w025',g:'w',nome:'Semaglutida 0,25 mg',rot:'0,25 mg',conc:0.68,vol:1.5,total:1,max:37,cor:'#2f9e8f'},
+ {id:'w05',g:'w',nome:'Semaglutida 0,5 mg',rot:'0,5 mg',conc:1.34,vol:1.5,total:2,max:37,cor:'#d9485f'},
+ {id:'w1',g:'w',nome:'Semaglutida 1 mg',rot:'1 mg',conc:1.34,vol:3,total:4,max:75,cor:'#8a5a2b'},
+ {id:'w17',g:'w',nome:'Semaglutida 1,7 mg',rot:'1,7 mg',conc:2.27,vol:3,total:6.8,max:75,cor:'#1f7ae0'},
+ {id:'w24',g:'w',nome:'Semaglutida 2,4 mg',rot:'2,4 mg',conc:3.2,vol:3,total:9.6,max:75,cor:'#5b3fc4'},
+ {id:'o05',g:'o',nome:'Semaglutida 0,25/0,5 mg (DM2)',rot:'0,5 mg',conc:1.34,vol:1.5,total:2,max:37,cor:'#e2525c'},
+ {id:'o1',g:'o',nome:'Semaglutida 1 mg (DM2)',rot:'1 mg',conc:1.34,vol:3,total:4,max:74,cor:'#9a6233'},
  {id:'pc',g:'x',nome:'Outra caneta',rot:'',conc:1.34,vol:3,total:4.02,max:75,cor:'#e0892a'}
 ];
-const GRP={w:'Wegovy · Poviztra (obesidade)',o:'Ozempic · Extensior · Ozivy e similares (1,34 mg/mL)',x:'Outra marca: use a concentração da caixa'};
+const GRP={w:'Semaglutida · canetas para obesidade',o:'Semaglutida · canetas para diabetes tipo 2 (1,34 mg/mL)',x:'Outra caneta: use a concentração da caixa'};
 const $=id=>document.getElementById(id);
 const fmt=(n,d=3)=>(+n.toFixed(d)).toLocaleString('pt-BR',{maximumFractionDigits:d});
 let st={pen:'w24',target:75,mg:2.4,cur:0,rem:{}};
