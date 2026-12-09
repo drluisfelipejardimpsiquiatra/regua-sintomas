@@ -63,6 +63,13 @@ function svg(pts, refs) {
   g += `<text x="${pl}" y="${H - 6}">${new Date(t0).toLocaleDateString("pt-BR")}</text><text x="${W - pr}" y="${H - 6}" text-anchor="end">${new Date(pts[pts.length - 1].t).toLocaleDateString("pt-BR")}</text>`;
   return `<svg viewBox="0 0 ${W} ${H}" width="100%">${g}</svg>`;
 }
+// CPF no cabeçalho do relatório: o do cadastro no painel; se faltar, o do paciente vinculado no V Saúde (só leitura).
+function cpfDe(p) {
+  const fmt = (x) => { const d = String(x || "").replace(/\D/g, ""); return d.length === 11 ? d.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, "$1.$2.$3-$4") : ""; };
+  if (fmt(p.cpf)) return fmt(p.cpf);
+  try { const r = JSON.parse(cp.execFileSync("curl", ["-s", "--max-time", "30", BASE + "/PatientService/Get?Id=" + encodeURIComponent(p.vsaudeId)]).toString() || "{}"); return fmt(r.result && r.result.personalIdentifier); }
+  catch (e) { return ""; }
+}
 function relatorio(p, novos) {
   const l = Object.entries(p.afer || {}).map(([aid, a]) => Object.assign({ aid }, a)).sort((x, y) => (x.data + x.hora < y.data + y.hora ? -1 : 1));
   const ts = (a) => Date.parse(a.data + "T" + (a.hora || "12:00") + ":00");
@@ -84,7 +91,7 @@ ${l.slice().reverse().map((a) => { const mm = R.mediaPA(a.pa), cc = mm && R.clas
   <td class="${cgg && cgg.tom === "crit" ? "alto" : ""}">${gg != null ? `<b>${gg}</b> ${esc(a.glicCtx ? R.CTX[a.glicCtx] : "")}<br>${esc(cgg.rotulo)}` : "—"}</td><td>${a.peso ? br(R.n(a.peso)) + " kg" : "—"}${a.cintura ? " · " + br(R.n(a.cintura), 0) + " cm" : ""}</td>
   <td>${esc([(a.sint || []).map((k) => R.SINT[k]).join(", "), a.obs].filter(Boolean).join(" · ")) || "—"}${a.quem ? `<br><span class="sub">aferido por ${esc(a.quem)}</span>` : ""}</td></tr>`; }).join("")}</table>`;
   const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><style>${CSS}</style></head><body>
-<h1>Pressão arterial e glicemia capilar</h1><div class="sub">${esc(p.nome || "")} · gerado em ${dBR(HOJE)} a partir da Ficha de Pressão e Glicemia · Dr. Luis Felipe Jardim</div>
+<h1>Pressão arterial e glicemia capilar</h1><div class="sub">${esc(p.nome || "")}${p._cpf ? ` · CPF ${p._cpf}` : ""} · gerado em ${dBR(HOJE)} a partir da Ficha de Pressão e Glicemia · Dr. Luis Felipe Jardim</div>
 ${corpo}<p class="sub" style="margin-top:14px">Aferições feitas no consultório. Classificação da PA: Diretriz Brasileira de Hipertensão Arterial (2025), pela média das medidas (das duas últimas, quando há três). Glicemia: Diretriz da Sociedade Brasileira de Diabetes; glicemia capilar não é diagnóstica. Em destaque: aferições incluídas neste envio.</p></body></html>`;
   return { html, al };
 }
@@ -99,6 +106,7 @@ for (const { id: pid, data: p } of docs(PAC)) {
     const ult = novos.map((a) => p.afer[a].data).sort().pop() || HOJE;
     let nome = `Pressão e glicemia – ${arq(ult)}.pdf`;
     if (Object.values(feitos).some((x) => x && x.arquivo === nome)) nome = nome.replace(".pdf", ` (${Object.keys(feitos).length + 1}).pdf`);
+    p._cpf = cpfDe(p);
     const r = relatorio(p, novos);
     enviar(p.vsaudeId, nome, r.html);
     const em = new Date().toISOString();
