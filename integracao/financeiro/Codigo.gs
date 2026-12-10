@@ -52,7 +52,10 @@ const ABAS = {
   "Preços": ["Item", "Valor"],
   // dias em que a secretária não mandou o caixa: consultas finalizadas no V Saúde × preço de tabela
   "Estimado pela agenda": ["Data", "Clínica", "Agendamento V Saúde", "Hora", "Paciente", "Procedimento", "Valor estimado", "Motivo"],
+  // dias em que o Dr. atende fora da grade fixa: a exceção manda no caixa e nas pendências (Período: Dia todo, Manhã ou Tarde)
+  "Exceções da agenda": ["ID", "Data", "Período", "Clínica", "Observação", "Registrado em"],
 };
+const ABA_EXC = "Exceções da agenda", PERIODOS = ["Dia todo", "Manhã", "Tarde"], HORA_TARDE = "13:00";
 const PASTA_FOTOS = "Fechamentos do caixa"; // pasta no Drive do médico; uma subpasta por clínica
 const MOEDA = '"R$" #,##0.00';
 
@@ -84,7 +87,7 @@ function instalar() {
     lsh.getRange(1, ult + 1, 1, 3).setValues([["NF", "NF em nome de", "NF valor"]]).setFontWeight("bold").setBackground("#F0ECDD");
   }
   // datas como texto (aaaa-mm-dd) para o Google não converter nem trocar o fuso
-  ["Lançamentos", "Saídas", "Fechamentos"].forEach(n => ss.getSheetByName(n).getRange("A:B").setNumberFormat("@"));
+  ["Lançamentos", "Saídas", "Fechamentos", ABA_EXC].forEach(n => ss.getSheetByName(n).getRange("A:B").setNumberFormat("@"));
   ss.getSheetByName("Lançamentos").getRange("I:M").setNumberFormat(MOEDA);
   ss.getSheetByName("Lançamentos").getRange("O:O").setNumberFormat(MOEDA);
   ss.getSheetByName("Saídas").getRange("F:F").setNumberFormat(MOEDA);
@@ -233,6 +236,7 @@ function dia(k, c, data) {
   catch (err) { aviso = "Não consegui ler a agenda do V Saúde agora (" + err.message + "). Lance pelo botão “Paciente fora da agenda”."; }
   return {
     clinica: Object.assign({ cod: cod }, CLINICAS[cod]), data: data, hoje: hoje_(), aviso: aviso, agenda: agenda, outras: outras,
+    excecoes: excecoes_().filter(e => e.data === data).map(e => ({ periodo: e.periodo, clinica: e.clinica })),
     lancamentos: linhas_("Lançamentos").filter(r => r.Data === data && r["Clínica"] === CLINICAS[cod].nome).map(lancOut_),
     saidas: linhas_("Saídas").filter(r => r.Data === data && r["Clínica"] === CLINICAS[cod].nome).map(saidaOut_),
     fechamento: fechamentoOut_(linhas_("Fechamentos").find(r => r.Data === data && r["Clínica"] === CLINICAS[cod].nome)),
@@ -469,7 +473,7 @@ function painel(k, mes) {
       infusoes: soma("infusoes"), formas: formas, estimado: soma("estimado"), nEstimado: soma("nEstimado"),
       faltasVS: clinicas.reduce((s, x) => s + x.faltasVS.faltas, 0), atendidosVS: clinicas.reduce((s, x) => s + x.faltasVS.atendidos, 0),
       perdida: clinicas.reduce((s, x) => s + x.faltasVS.perdida, 0) },
-    clinicas: clinicas, pendencias: pend, buscaAtiva: semDesfecho_(reinc), saidasBA: resumoSaidasBA_(), motivosBA: MOTIVOS_SAIDA, ano: anual_(mes.slice(0, 4)),
+    clinicas: clinicas, pendencias: pend, excecoes: excecoesPainel_(), clinicasNomes: Object.keys(CLINICAS).map(c => CLINICAS[c].nome), periodos: PERIODOS, buscaAtiva: semDesfecho_(reinc), saidasBA: resumoSaidasBA_(), motivosBA: MOTIVOS_SAIDA, ano: anual_(mes.slice(0, 4)),
   };
 }
 
@@ -626,10 +630,77 @@ function clinicaDaGrade_(data, hora) {
   let c = ""; g.forEach(x => { if (hora >= x[0]) c = x[1]; });
   return c;
 }
-/** Em que clínica o atendimento acontece (infusão, ECT e consulta online ficam na unidade agendada). */
+/** Em que clínica o atendimento acontece (infusão, ECT e consulta online ficam na unidade agendada).
+    Uma exceção da agenda vale para qualquer unidade; sem exceção, só a unidade de Praia Grande segue a grade. */
 function clinicaReal_(a, codUnidade) {
-  if (codUnidade !== "PG" || a.online || ehInfusao_(a.procedimento) || /\bECT\b/.test(a.procedimento)) return codUnidade;
+  if (a.online || ehInfusao_(a.procedimento) || /\bECT\b/.test(a.procedimento)) return codUnidade;
+  const ex = excecaoDe_(a.data, a.hora); if (ex) return ex;
+  if (codUnidade !== "PG") return codUnidade;
   return clinicaDaGrade_(a.data, a.hora) || codUnidade;
+}
+
+// ===================== EXCEÇÕES DA AGENDA =====================
+let EXC_ = null; // lidas uma vez por execução
+function excecoes_() {
+  if (EXC_) return EXC_;
+  const lista = [];
+  if (SpreadsheetApp.getActiveSpreadsheet().getSheetByName(ABA_EXC)) linhas_(ABA_EXC).forEach(r => {
+    const d = dataIso_(r.Data), cod = codClinica_(r["Clínica"]);
+    if (!d || !cod) return;
+    const p = nomeChave_(r["Período"]), per = /manha/.test(p) ? "Manhã" : /tarde/.test(p) ? "Tarde" : "Dia todo";
+    lista.push({ id: String(r.ID || ""), data: d, periodo: per, cod: cod, clinica: CLINICAS[cod].nome, obs: String(r["Observação"] || ""), em: String(r["Registrado em"] || "") });
+  });
+  return (EXC_ = lista.sort((x, y) => (x.data + x.periodo).localeCompare(y.data + y.periodo)));
+}
+/** Clínica da exceção para a data e hora ("" se não houver). Manhã = antes das 13h; o período vence o "Dia todo". */
+function excecaoDe_(data, hora) {
+  const doDia = excecoes_().filter(e => e.data === data); if (!doDia.length) return "";
+  const per = String(hora || "") < HORA_TARDE ? "Manhã" : "Tarde";
+  const e = doDia.find(x => x.periodo === per) || doDia.find(x => x.periodo === "Dia todo");
+  return e ? e.cod : "";
+}
+function codClinica_(nome) { const k = nomeChave_(nome); return Object.keys(CLINICAS).find(c => c === String(nome || "").toUpperCase() || nomeChave_(CLINICAS[c].nome) === k) || ""; }
+/** aaaa-mm-dd, dd/mm/aaaa ou dd/mm/aa → aaaa-mm-dd ("" se inválida). */
+function dataIso_(v) {
+  const s = String(v || "").trim(); let m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/); if (m) return s;
+  m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})$/); if (!m) return "";
+  return (m[3].length === 2 ? "20" + m[3] : m[3]) + "-" + ("0" + m[2]).slice(-2) + "-" + ("0" + m[1]).slice(-2);
+}
+function abaExcecoes_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet(); let sh = ss.getSheetByName(ABA_EXC);
+  if (!sh) {
+    sh = ss.insertSheet(ABA_EXC); const cab = ABAS[ABA_EXC];
+    sh.getRange(1, 1, 1, cab.length).setValues([cab]).setFontWeight("bold").setBackground("#F0ECDD"); sh.setFrozenRows(1);
+    sh.getRange("A:B").setNumberFormat("@");
+  }
+  return sh;
+}
+/** Painel do médico: cria uma exceção (data, período, clínica). */
+function salvarExcecao(k, o) {
+  if (papel_(k) !== "MEDICO") throw new Error("Só o médico registra exceções da agenda.");
+  o = o || {}; const d = dataIso_(o.data), cod = codClinica_(o.clinica), per = PERIODOS.indexOf(o.periodo) >= 0 ? o.periodo : "";
+  if (!d) throw new Error("Informe a data.");
+  if (!per) throw new Error("Escolha o período.");
+  if (!cod) throw new Error("Escolha a clínica.");
+  const obs = String(o.obs || "").trim().slice(0, 200), lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const sh = abaExcecoes_(), ja = linhas_(ABA_EXC).filter(r => dataIso_(r.Data) === d && nomeChave_(r["Período"]) === nomeChave_(per));
+    ja.map(r => r._linha).sort((a, b) => b - a).forEach(l => sh.deleteRow(l)); // mesma data e período: a nova substitui
+    sh.appendRow([novoId_(), d, per, CLINICAS[cod].nome, obs, agora_()]);
+  } finally { lock.releaseLock(); }
+  EXC_ = null; return excecoesPainel_();
+}
+function excluirExcecao(k, id) {
+  if (papel_(k) !== "MEDICO") throw new Error("Só o médico apaga exceções da agenda.");
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try { const r = linhas_(ABA_EXC).find(x => String(x.ID) === String(id)); if (r) abaExcecoes_().deleteRow(r._linha); }
+  finally { lock.releaseLock(); }
+  EXC_ = null; return excecoesPainel_();
+}
+/** Exceções dos últimos 30 dias e as futuras, para o painel. */
+function excecoesPainel_() {
+  const desde = Utilities.formatDate(new Date(Date.now() - 30 * 864e5), FUSO, "yyyy-MM-dd");
+  return excecoes_().filter(e => e.data >= desde);
 }
 /** {PG:[...],SO:[...],TO:[...]} por unidade → por clínica real; cada item ganha "unidade" (cod da unidade agendada). */
 function redistribuir_(porUnidade) {

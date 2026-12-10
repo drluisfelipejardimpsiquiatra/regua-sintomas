@@ -142,6 +142,7 @@ function render(P) {
     '<p class="muted">Conta o que o V Saúde marcou como “não compareceu” até agora. Receita perdida = faltas × preço de tabela (consulta Pix ou infusão); é potencial, parte dos horários vira encaixe.</p></div>';
   h += '<div class="card"><h2>Busca ativa (' + P.buscaAtiva.length + ')</h2><p class="muted">Pacientes com 2 ou mais faltas nos últimos 6 meses. Primeiro quem faltou nas 2 últimas e quem está sem próxima consulta. A busca é feita pela secretária de Praia Grande.</p>' + htmlBuscaAtiva(P.buscaAtiva, true, P.motivosBA, K, "PG", () => carregar()) + "</div>";
   h += htmlSaidasBA(P.saidasBA);
+  h += htmlExcecoes(P);
   h += '<div class="card"><h2>Pendências (' + P.pendencias.length + ')</h2>';
   h += P.pendencias.length ? '<div class="rol"><table><tr><th>Clínica</th><th>Data</th><th>Paciente</th><th>O que falta</th></tr>' +
     P.pendencias.map((p) => "<tr><td>" + esc(p.clinica) + "</td><td>" + dBR(p.data).slice(0, 5) + (p.hora ? " " + esc(p.hora) : "") + "</td><td>" + esc(p.paciente) + (p.procedimento ? '<div class="muted">' + esc(p.procedimento) + "</div>" : "") + "</td><td>" + esc(p.motivo) + "</td></tr>").join("") + "</table></div>"
@@ -161,6 +162,37 @@ function render(P) {
   else h += '<tr class="tot"><td>Total</td>' + P.clinicas.map((c) => '<td class="n">' + R$(c.entradas) + "</td>").join("") + '<td class="n">' + R$(T.entradas) + "</td></tr>";
   h += '</table></div>' + (T.estimado ? '<p class="muted"><span class="estim"></span>Dia sem caixa da secretária: valor estimado pelas consultas finalizadas no V Saúde × preço de tabela (consulta R$ 600, infusão R$ 850; ECT, retorno e cortesia não entram). Quando o caixa real do dia for lançado, a estimativa sai sozinha.</p>' : "") + '<p class="muted"><a style="color:var(--brand)" href="' + esc(P.planilha) + '" target="_blank" rel="noopener">Abrir a planilha completa</a></p></div>';
   $("box").innerHTML = h;
+}
+// ---------- exceções da agenda: dia em que o senhor atende fora da grade fixa ----------
+const PER_TXT = { "Dia todo": "dia todo", "Manhã": "manhã (antes das 13h)", "Tarde": "tarde (13h em diante)" };
+function htmlExcecoes(P) {
+  const E = P.excecoes || [], hoje = hojeLocal();
+  let h = '<div class="card" id="excCard"><h2>Exceções da agenda</h2><p class="muted">Quando o senhor atender fora da grade fixa (ex.: quinta de manhã em Torres), registre aqui. ' +
+    "Os pacientes daquele período passam a aparecer no caixa da clínica escolhida e nas pendências dela, qualquer que seja a unidade marcada no V Saúde. Infusão, ECT e consulta online continuam na unidade agendada.</p>";
+  h += E.length ? '<div class="rol"><table><tr><th>Data</th><th>Período</th><th>Clínica</th><th>Observação</th><th></th></tr>' + E.map((e) =>
+      "<tr" + (e.data < hoje ? ' class="muted"' : "") + "><td>" + dBR(e.data) + " " + diaSemana(e.data).slice(0, 3) + "</td><td>" + esc(PER_TXT[e.periodo] || e.periodo) + "</td><td><b>" + esc(e.clinica) + "</b></td><td>" + esc(e.obs) +
+      '</td><td><button type="button" class="lnk" data-excdel="' + esc(e.id) + '">apagar</button></td></tr>').join("") + "</table></div>"
+    : '<p class="muted">Nenhuma exceção nos últimos 30 dias nem para os próximos.</p>';
+  h += '<div class="exc-form" style="display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-top:10px">' +
+    '<div><label class="l" for="excData">Data</label><input class="f" type="date" id="excData" value="' + hoje + '"></div>' +
+    '<div><label class="l" for="excPer">Período</label><select class="f" id="excPer">' + (P.periodos || []).map((x) => '<option value="' + esc(x) + '">' + esc(PER_TXT[x] || x) + "</option>").join("") + "</select></div>" +
+    '<div><label class="l" for="excCli">Atendo em</label><select class="f" id="excCli">' + (P.clinicasNomes || []).map((x) => "<option>" + esc(x) + "</option>").join("") + "</select></div>" +
+    '<div style="flex:1 1 160px"><label class="l" for="excObs">Observação (opcional)</label><input class="f" id="excObs" maxlength="200" placeholder="ex.: troca com Sombrio"></div>' +
+    '<button type="button" class="btn" id="excSalvar">Registrar exceção</button></div><div id="excMsg" class="muted"></div></div>';
+  return h;
+}
+async function excAcao(t) {
+  const msg = $("excMsg"); t.disabled = true;
+  try {
+    if (t.id === "excSalvar") {
+      if (!$("excData").value) { msg.textContent = "Escolha a data."; t.disabled = false; return; }
+      await call("salvarExcecao", K, { data: $("excData").value, periodo: $("excPer").value, clinica: $("excCli").value, obs: $("excObs").value });
+    } else {
+      if (!confirm("Apagar esta exceção? O dia volta a seguir a grade fixa.")) { t.disabled = false; return; }
+      await call("excluirExcecao", K, t.dataset.excdel);
+    }
+    carregar();
+  } catch (e) { msg.textContent = msgErro(e); t.disabled = false; }
 }
 // ---------- saídas da busca ativa: revisão do médico ----------
 function htmlSaidasBA(S) {
@@ -192,6 +224,7 @@ async function revisarBA(t) {
 document.addEventListener("click", (ev) => {
   const t = ev.target.closest("button"); if (!t) return;
   if (baClique(t)) return;
+  if (t.id === "excSalvar" || t.dataset.excdel) { excAcao(t); return; }
   if (t.dataset.barev) { revisarBA(t); return; }
   if (t.dataset.caixa) { abrirCaixa(t.dataset.caixa); return; }
   if (t.dataset.mesano) { $("mes").value = t.dataset.mesano; carregar(); return; }
