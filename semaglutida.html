@@ -35,7 +35,12 @@ h1,h2,.num{font-family:Outfit,Inter,sans-serif;letter-spacing:-.02em}
 .pen-b:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #ffd166;outline-offset:2px}
 .fig{position:relative;margin:8px 0 0}
 #pen{width:100%;height:auto;display:block;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-.hint{font-size:14px;color:#b6d7d4;margin:2px 0 0;text-align:right}
+.hero .hint{font-size:14px;color:#b6d7d4;margin:0;text-align:center;flex:1;max-width:none}
+.penctl{display:flex;align-items:center;gap:12px;margin-top:6px}
+.pbtn{font:800 22px Outfit,Inter,sans-serif;min-width:112px;min-height:56px;padding:8px 18px;border-radius:14px;border:2px solid rgba(255,255,255,.35);background:rgba(255,255,255,.1);color:#fff;cursor:pointer;touch-action:manipulation;white-space:nowrap}
+.pbtn.plus{background:#fff;color:#0d2226;border-color:#fff}
+.pbtn:active{transform:scale(.96)}
+.pbtn:disabled{opacity:.4;cursor:default}
 .ticks{display:grid;gap:3px;margin-top:16px}
 .ticks b{height:22px;border-radius:4px;background:rgba(255,255,255,.12);transition:background .12s}
 .ticks b.on{background:var(--acc)}
@@ -142,7 +147,8 @@ ol.steps li span{width:44px;height:44px;border-radius:50%;background:var(--acc);
 .g span{font-size:15px}
 @media(max-width:820px){.imcTop{grid-template-columns:minmax(0,1fr)}.imcRes{order:-1}}
 @media(max-width:600px){.slab span.alt{display:none}.g{grid-template-columns:7em minmax(0,1fr) auto}}
-@media(max-width:820px){.main,.two{grid-template-columns:minmax(0,1fr)}.hint{text-align:left}}
+@media(max-width:820px){.main,.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.pbtn{min-width:84px;min-height:52px;font-size:19px;padding:6px 10px}.hint{font-size:12.5px}}
 @media(max-width:600px){.pgb{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.pen-b{font-size:14px;padding:6px 10px;border-radius:12px}.pen-b small{display:none}.pens{gap:10px;margin-top:14px}.pg>span{font-size:13px}.hero p{font-size:15px}table{font-size:13px}th,td{padding:7px 4px}.ticks{gap:2px}.ticks b{height:16px}.ticks b.five{height:22px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -192,7 +198,11 @@ ol.steps li span{width:44px;height:44px;border-radius:50%;background:var(--acc);
       <rect x="934" y="92" width="36" height="10" rx="5" fill="#fff" opacity=".6"/>
       <circle id="ring" cx="884" cy="115" r="76" fill="none" stroke="#ffd166" stroke-width="4" opacity="0"/>
     </svg>
-    <p class="hint">Toque no seletor (à direita) ou use as setas do teclado para girar um clique.</p>
+    <div class="penctl">
+      <button class="pbtn" id="bMinus" aria-label="Voltar um clique">− 1</button>
+      <p class="hint">Toque em + 1 (ou no seletor) para girar um clique; − 1 volta um clique.</p>
+      <button class="pbtn plus" id="bPlus" aria-label="Girar um clique">+ 1</button>
+    </div>
   </div>
   <div class="ticks" id="ticks" aria-hidden="true"></div>
   <div class="tlab"><span>0</span><span id="tMax">74 cliques</span></div>
@@ -211,8 +221,6 @@ ol.steps li span{width:44px;height:44px;border-radius:50%;background:var(--acc);
     <div><label class="l" for="rng">Ajuste fino, clique a clique: <span id="rngT"></span></label><input id="rng" type="range" min="1" max="74" step="1"></div>
     <div class="acts">
       <button class="btn pri" id="bDemo">Mostrar a contagem</button>
-      <button class="btn" id="bMinus" aria-label="Voltar um clique">− 1 clique</button>
-      <button class="btn" id="bPlus" aria-label="Girar um clique">+ 1 clique</button>
       <button class="btn go" id="bInj">Aplicar</button>
       <button class="btn" id="bZero">Zerar</button>
     </div>
