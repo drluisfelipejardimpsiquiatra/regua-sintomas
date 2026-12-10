@@ -75,6 +75,14 @@ Praia Grande e Sombrio de novembro precisam ser lançados pelo caixa ou à mão.
 5. **Fechar o dia**: confere o total por forma e digita o dinheiro contado na gaveta; a tela mostra a diferença.
 6. Aba **Mês**: os dias do mês da clínica dela, com o que está fechado ou aberto.
 
+## Exceções da agenda (dia fora da grade)
+O caixa decide a clínica de cada consulta pela grade fixa: segunda e sexta, manhã em Praia Grande e tarde em Torres;
+terça e quinta em Sombrio; quarta em Torres. Consulta marcada na unidade de Praia Grande vai para a clínica da grade.
+Quando o senhor atender fora disso (ex.: quinta de manhã em Torres), registre no **painel → Exceções da agenda**:
+data, período (dia todo, manhã antes das 13h ou tarde) e clínica. A aba **Exceções da agenda** da planilha guarda o registro.
+Naquele período, as consultas presenciais de **qualquer unidade** aparecem no caixa da clínica escolhida e nas pendências dela.
+Infusão, ECT e consulta online continuam na unidade agendada. O caixa do dia mostra um aviso com a exceção.
+
 ## Como o painel calcula
 - **Entradas** = tudo o que foi lançado (por clínica e por forma de pagamento).
 - **Taxa de sala das infusões** = nº de infusões realizadas × R$ 250, calculada sozinha.

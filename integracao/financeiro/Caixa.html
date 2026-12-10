@@ -101,6 +101,9 @@ function render() {
   const L = itens(), lancados = L.filter((x) => x.l).length;
   const t = totais();
   let h = D.aviso ? '<div class="alerta">' + esc(D.aviso) + "</div>" : "";
+  if (D.excecoes && D.excecoes.length) h += '<div class="card"><p style="margin:0"><b>Agenda fora do habitual neste dia:</b> ' +
+    D.excecoes.map((e) => esc(e.periodo === "Dia todo" ? "o dia todo" : e.periodo === "Manhã" ? "de manhã" : "à tarde") + " em " + esc(e.clinica)).join("; ") +
+    '. Os pacientes desse período aparecem no caixa dessa clínica, qualquer que seja a unidade marcada no V Saúde.</p></div>';
   h += '<div class="card"><div class="row"><div><div class="muted">Recebido no dia</div><div class="big">' + R$(t.entradas) + '</div></div><div class="muted" style="text-align:right">' +
     lancados + " de " + L.length + " lançados" + (D.fechamento ? '<br><span class="chip c-ok">Dia fechado</span>' : "") + "</div></div></div>";
   if (!L.length) h += '<div class="card muted">Nenhum paciente na agenda do V Saúde neste dia.</div>';
