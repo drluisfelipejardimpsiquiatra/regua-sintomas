@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Guia do Prescritor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Marcellus&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="marca/marca.css?v=2">
+<link rel="icon" href="marca/simbolo.svg" type="image/svg+xml">
+<meta name="theme-color" content="#656635">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--card);color:var(--ink);font:15px/1.5 var(--f-body);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer}
+.wrap{max-width:720px;margin:0 auto}
+
+/* topo fixo: título + busca */
+.topo{position:sticky;top:0;z-index:5;background:var(--oliva);color:var(--on-bg);padding:10px 12px 10px;box-shadow:0 2px 8px rgba(43,42,34,.18)}
+.topo .linha{display:flex;align-items:center;gap:8px}
+.topo svg.simbolo{width:14px;height:20px;fill:var(--ambar);flex:none}
+.topo h1{font:500 18px/1.2 var(--f-display);margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.topo .voltar{display:none;border:0;background:rgba(255,255,255,.12);border-radius:999px;padding:4px 12px 4px 8px;font-weight:700;font-size:13px;color:var(--on-bg)}
+.ficha-aberta .topo .voltar{display:inline-flex;align-items:center;gap:2px}
+.busca{position:relative;margin-top:8px}
+.busca input{width:100%;border:0;border-radius:10px;padding:10px 34px 10px 12px;font:15px var(--f-body);background:var(--field);color:var(--ink);outline:2px solid transparent}
+.busca input:focus{outline-color:var(--ambar)}
+.busca input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}
+.busca .limpar{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;font-size:18px;color:var(--soft);display:none;padding:2px 6px}
+.busca.tem .limpar{display:block}
+.dica{font-size:11px;color:var(--on-bg-soft);margin-top:5px}
+.dica kbd{font:600 10px var(--f-body);border:1px solid rgba(255,255,255,.35);border-radius:4px;padding:0 4px}
+
+/* filtros de grupo */
+.chips{display:flex;gap:6px;overflow-x:auto;padding:10px 12px 4px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:1px solid var(--line);background:var(--field);border-radius:999px;padding:5px 11px;font-size:13px;font-weight:600;white-space:nowrap}
+.chip.on{background:var(--oliva);border-color:var(--oliva);color:var(--on-bg)}
+.chip .n{opacity:.6;font-weight:500;margin-left:3px}
+
+/* lista */
+#lista{padding:4px 0 30px}
+.grupo-tit{font:700 11px/1 var(--f-body);letter-spacing:.12em;text-transform:uppercase;color:var(--brand);padding:16px 14px 6px}
+.item{display:flex;align-items:center;gap:8px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:10px 14px}
+.item:hover,.item:focus-visible{background:var(--brand-soft);outline:none}
+.item .txt{flex:1;min-width:0}
+.item .nm{font-weight:700;font-size:15px}
+.item .mc{font-size:12.5px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .onde{font-size:12.5px;color:var(--soft);margin-top:2px}
+.item .onde b{color:var(--ink)}
+.item .seta{color:var(--soft);font-size:18px}
+.estrela{border:0;background:none;font-size:17px;line-height:1;padding:4px;color:#C9C2A8}
+.estrela.on{color:var(--ambar)}
+.vazio{padding:30px 16px;text-align:center;color:var(--soft)}
+mark{background:#F6DFA9;color:inherit;border-radius:3px;padding:0 1px}
+
+/* ficha */
+#ficha{display:none}
+.ficha-aberta #ficha{display:block}
+.ficha-aberta #inicio{display:none}
+.cab{padding:14px 14px 10px;background:var(--brand-soft);border-bottom:1px solid var(--line)}
+.cab .l1{display:flex;align-items:flex-start;gap:8px}
+.cab h2{font:500 26px/1.15 var(--f-display);margin:0;flex:1}
+.cab .mc{font-size:13.5px;color:var(--soft);margin-top:3px}
+.cab .cl{font-size:13.5px;margin-top:6px}
+.cab .cl b{color:var(--brand)}
+.selo{display:inline-block;font:700 10.5px/1 var(--f-body);letter-spacing:.06em;text-transform:uppercase;padding:4px 7px;border-radius:5px;margin-top:8px;background:var(--line);color:var(--soft)}
+.selo.rev{background:var(--ok);color:var(--ok-ink)}
+.alerta{background:var(--alert-bg);border:1px solid var(--alert-line);color:var(--alert-ink);border-radius:10px;padding:8px 11px;margin-top:10px;font-size:13.5px;font-weight:600}
+
+.abas{position:sticky;top:var(--h-topo,58px);z-index:4;display:flex;background:var(--card);border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+.abas::-webkit-scrollbar{display:none}
+.aba{flex:1 0 auto;border:0;background:none;padding:11px 8px 9px;font-size:13px;font-weight:700;color:var(--soft);border-bottom:3px solid transparent;white-space:nowrap}
+.aba.on{color:var(--ink);border-bottom-color:var(--ambar)}
+.aba .q{display:inline-block;min-width:16px;font-size:10.5px;background:#F6DFA9;border-radius:8px;margin-left:4px;padding:0 4px;color:var(--ink)}
+
+.painel{padding:6px 14px 40px}
+.bloco{border-bottom:1px solid var(--line);padding:10px 0}
+.bloco:last-child{border-bottom:0}
+.bloco h3{font:700 12px/1.3 var(--f-body);letter-spacing:.08em;text-transform:uppercase;color:var(--brand);margin:0 0 4px}
+.bloco ul{margin:0;padding-left:18px}
+.bloco li{margin:3px 0}
+.bloco li::marker{color:var(--oliva-dourado)}
+.nav-secoes{display:flex;justify-content:space-between;gap:8px;margin-top:14px}
+.nav-secoes button{border:1px solid var(--line);background:var(--field);border-radius:999px;padding:7px 12px;font-size:13px;font-weight:600}
+.nav-secoes button:disabled{visibility:hidden}
+.ver-tudo{display:block;margin:2px 0 0 auto;border:0;background:none;font-size:12.5px;font-weight:700;color:var(--brand);padding:8px 0;text-decoration:underline}
+.sec-tit{font:500 19px/1.2 var(--f-display);margin:22px 0 2px;color:var(--brand)}
+.sec-tit:first-child{margin-top:12px}
+
+footer{font-size:11.5px;color:var(--soft);text-align:center;padding:18px 14px 26px;line-height:1.5}
+@media print{.topo,.abas,.nav-secoes,.ver-tudo,.estrela{display:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topo" id="topo">
+    <div class="linha">
+      <button class="voltar" id="voltar" aria-label="Voltar à lista">‹ Lista</button>
+      <svg class="simbolo" viewBox="0 0 110 155" aria-hidden="true"><path d="M0 0H108V42L97 62 75 77 103 93 110 112V155H3V113L13 93 35 77 8 62 0 42Z"/></svg>
+      <h1 id="titulo">Guia do Prescritor</h1>
+    </div>
+    <div class="busca" id="buscaBox">
+      <input id="busca" type="search" placeholder="Fármaco, marca ou termo (ex.: QT, lactação)" autocomplete="off" spellcheck="false" aria-label="Buscar">
+      <button class="limpar" id="limpar" aria-label="Limpar busca">×</button>
+    </div>
+    <div class="dica"><kbd>/</kbd> buscar · <kbd>Esc</kbd> voltar · <kbd>←</kbd><kbd>→</kbd> trocar aba</div>
+  </div>
+
+  <div id="inicio">
+    <div class="chips" id="chips"></div>
+    <div id="lista"></div>
+  </div>
+
+  <div id="ficha">
+    <div class="cab" id="cab"></div>
+    <div class="abas" id="abas" role="tablist"></div>
+    <div class="painel" id="painel"></div>
+  </div>
+
+  <footer>Uso pessoal de consulta. Resumo próprio com a estrutura de seções do <i>Stahl's Prescriber's Guide</i>; não substitui a bula nem o julgamento clínico.</footer>
+</div>
+
+<script src="prescritor-dados.js?v=1"></script>
+<script>
+(function(){
+  const F = window.FARMACOS, G = window.GRUPOS, S = window.SECOES;
+  const $ = id => document.getElementById(id);
+  const corpo = document.body;
+  const LS_FAV = "prescritor.favoritos", LS_REC = "prescritor.recentes";
+  const ler = k => { try { return JSON.parse(localStorage.getItem(k)) || []; } catch(e){ return []; } };
+  const gravar = (k,v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} };
+  let favs = ler(LS_FAV), recs = ler(LS_REC), grupo = "Todos", termo = "";
+
+  /* normalização para busca sem acento */
+  const norm = s => (s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase();
+  const semTag = s => s.replace(/<[^>]+>/g,"");
+  const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+  /* índice textual: um registro por item de cada seção */
+  const indice = [];
+  F.forEach(f => S.forEach(s => (f.secoes[s.id]||[]).forEach(b => b.i.forEach(it => {
+    const txt = semTag(it);
+    indice.push({ f, sec: s, bloco: b.t, txt, n: norm(b.t + " " + txt) });
+  }))));
+
+  /* realce do termo preservando acentos do texto original */
+  function realcar(html, q){
+    if(!q) return html;
+    const nq = norm(q);
+    return html.replace(/(^|>)([^<]+)/g, (m, a, texto) => {
+      const nt = norm(texto); let out = "", i = 0, p;
+      while((p = nt.indexOf(nq, i)) !== -1){ out += texto.slice(i,p) + "<mark>" + texto.slice(p, p+nq.length) + "</mark>"; i = p + nq.length; }
+      return a + out + texto.slice(i);
+    });
+  }
+
+  /* ---------- lista ---------- */
+  function chips(){
+    const cont = {}; F.forEach(f => cont[f.grupo] = (cont[f.grupo]||0)+1);
+    const lst = ["Todos"].concat(favs.length ? ["★ Favoritos"] : []).concat(G.filter(g => cont[g]));
+    if(!lst.includes(grupo)) grupo = "Todos";
+    $("chips").innerHTML = lst.map(g => {
+      const n = g==="Todos" ? F.length : g==="★ Favoritos" ? favs.length : cont[g];
+      return `<button class="chip${g===grupo?" on":""}" data-g="${esc(g)}">${esc(g)}<span class="n">${n}</span></button>`;
+    }).join("");
+  }
+
+  function linha(f, extra){
+    const fav = favs.includes(f.id);
+    return `<div class="item" role="button" tabindex="0" data-id="${f.id}"${extra&&extra.sec?` data-sec="${extra.sec}"`:""}>
+      <div class="txt"><div class="nm">${realcar(esc(f.nome), termo)}</div>
+      <div class="mc">${realcar(esc(f.marcas.join(" · ")), termo)}</div>
+      ${extra && extra.html ? `<div class="onde">${extra.html}</div>` : ""}</div>
+      <button class="estrela${fav?" on":""}" data-fav="${f.id}" aria-label="Favoritar ${esc(f.nome)}">${fav?"★":"☆"}</button>
+      <span class="seta">›</span></div>`;
+  }
+
+  function lista(){
+    chips();
+    const q = norm(termo.trim());
+    let html = "";
+    if(q){
+      /* 1) nome, marca ou classe  2) conteúdo das fichas */
+      const porNome = F.filter(f => norm(f.nome + " " + f.marcas.join(" ") + " " + f.classe).includes(q));
+      const hits = {};
+      indice.filter(r => r.n.includes(q) && !porNome.includes(r.f)).forEach(r => (hits[r.f.id] = hits[r.f.id] || []).push(r));
+      if(porNome.length) html += `<div class="grupo-tit">Fármacos</div>` + porNome.map(f => linha(f)).join("");
+      const ids = Object.keys(hits);
+      if(ids.length){
+        html += `<div class="grupo-tit">Citado no conteúdo</div>`;
+        ids.forEach(id => {
+          const r = hits[id], f = r[0].f;
+          const trecho = r.slice(0,2).map(x => `<b>${x.sec.curto} › ${realcar(esc(x.bloco), termo)}:</b> ${realcar(esc(recorte(x.txt, q)), termo)}`).join("<br>");
+          html += linha(f, { sec: r[0].sec.id, html: trecho + (r.length>2?` <i>+${r.length-2}</i>`:"") });
+        });
+      }
+      if(!html) html = `<div class="vazio">Nada encontrado para “${esc(termo)}”.</div>`;
+    } else {
+      if(recs.length && grupo==="Todos"){
+        const r = recs.map(id => F.find(f => f.id===id)).filter(Boolean).slice(0,4);
+        if(r.length) html += `<div class="grupo-tit">Recentes</div>` + r.map(f => linha(f)).join("");
+      }
+      const visiveis = grupo==="★ Favoritos" ? F.filter(f => favs.includes(f.id)) : grupo==="Todos" ? F : F.filter(f => f.grupo===grupo);
+      const porGrupo = grupo==="Todos" || grupo==="★ Favoritos";
+      (porGrupo ? G : [grupo]).forEach(g => {
+        const fs = visiveis.filter(f => f.grupo===g).sort((a,b)=>a.nome.localeCompare(b.nome,"pt"));
+        if(fs.length) html += `<div class="grupo-tit">${esc(g)}</div>` + fs.map(f => linha(f)).join("");
+      });
+      if(!visiveis.length) html = `<div class="vazio">Nenhum fármaco aqui ainda.</div>`;
+    }
+    $("lista").innerHTML = html;
+  }
+
+  function recorte(txt, q){
+    const p = norm(txt).indexOf(q); if(p < 0 || txt.length < 90) return txt;
+    const a = Math.max(0, p-35), b = Math.min(txt.length, p+q.length+45);
+    return (a?"…":"") + txt.slice(a,b) + (b<txt.length?"…":"");
+  }
+
+  /* ---------- ficha ---------- */
+  let atual = null, secAtual = "terapeutica", tudo = false;
+
+  function abrir(id, sec){
+    const f = F.find(x => x.id===id); if(!f) return fechar();
+    atual = f; secAtual = S.some(s=>s.id===sec) ? sec : (sec==="tudo" ? "tudo" : "terapeutica");
+    tudo = secAtual==="tudo";
+    recs = [id].concat(recs.filter(x => x!==id)).slice(0,8); gravar(LS_REC, recs);
+    corpo.classList.add("ficha-aberta");
+    $("titulo").textContent = f.nome;
+    const fav = favs.includes(f.id);
+    $("cab").innerHTML = `<div class="l1"><h2>${esc(f.nome)}</h2>
+        <button class="estrela${fav?" on":""}" data-fav="${f.id}" aria-label="Favoritar">${fav?"★":"☆"}</button></div>
+      <div class="mc">${esc(f.marcas.join(" · "))}</div>
+      <div class="cl"><b>${esc(f.grupo)}</b> — ${esc(f.classe)}</div>
+      ${f.alerta ? `<div class="alerta">⚠ ${esc(f.alerta)}</div>` : ""}
+      <span class="selo${f.status==="revisado"?" rev":""}">${f.status==="revisado"?"Revisado com o livro":"Rascunho · revisar com o livro"}</span>`;
+    desenhar();
+    window.scrollTo(0,0);
+  }
+
+  function contar(f, sid){
+    const q = norm(termo.trim()); if(!q) return 0;
+    return (f.secoes[sid]||[]).reduce((n,b) => n + b.i.filter(it => norm(b.t+" "+semTag(it)).includes(q)).length, 0);
+  }
+
+  function blocos(f, sid){
+    const bs = f.secoes[sid] || [];
+    if(!bs.length) return `<div class="vazio">Seção ainda não preenchida.</div>`;
+    return bs.map(b => `<div class="bloco"><h3>${realcar(esc(b.t), termo)}</h3><ul>${b.i.map(it => `<li>${realcar(it, termo)}</li>`).join("")}</ul></div>`).join("");
+  }
+
+  function desenhar(){
+    const f = atual;
+    $("abas").innerHTML = S.map(s => {
+      const n = contar(f, s.id);
+      return `<button class="aba${!tudo&&s.id===secAtual?" on":""}" role="tab" data-sec="${s.id}">${s.curto}${n?`<span class="q">${n}</span>`:""}</button>`;
+    }).join("") + `<button class="aba${tudo?" on":""}" data-sec="tudo">Tudo</button>`;
+    if(tudo){
+      $("painel").innerHTML = S.map(s => `<div class="sec-tit">${s.longo}</div>${blocos(f, s.id)}`).join("");
+    } else {
+      const i = S.findIndex(s => s.id===secAtual);
+      $("painel").innerHTML = blocos(f, secAtual) +
+        `<div class="nav-secoes"><button data-sec="${S[i-1]?S[i-1].id:""}" ${i?"":"disabled"}>‹ ${i?S[i-1].curto:""}</button>
+         <button data-sec="${S[i+1]?S[i+1].id:""}" ${i<S.length-1?"":"disabled"}>${i<S.length-1?S[i+1].curto:""} ›</button></div>`;
+    }
+    const alvo = $("abas").querySelector(".on"); if(alvo) alvo.scrollIntoView({inline:"nearest",block:"nearest"});
+    history.replaceState(null, "", "#" + f.id + "/" + (tudo ? "tudo" : secAtual));
+  }
+
+  function trocarSec(sec){
+    if(!sec) return; tudo = sec==="tudo"; secAtual = sec; desenhar();
+    const y = $("ficha").offsetTop - $("topo").offsetHeight;
+    if(window.scrollY > y) window.scrollTo(0, y);
+  }
+
+  function fechar(){
+    atual = null; corpo.classList.remove("ficha-aberta");
+    $("titulo").textContent = "Guia do Prescritor";
+    history.replaceState(null, "", location.pathname + location.search);
+    lista();
+  }
+
+  function favoritar(id){
+    favs = favs.includes(id) ? favs.filter(x=>x!==id) : favs.concat(id); gravar(LS_FAV, favs);
+    if(atual) abrir(atual.id, tudo?"tudo":secAtual); else lista();
+  }
+
+  /* ---------- eventos ---------- */
+  document.addEventListener("click", e => {
+    const fv = e.target.closest("[data-fav]"); if(fv){ e.stopPropagation(); return favoritar(fv.dataset.fav); }
+    const ch = e.target.closest(".chip"); if(ch){ grupo = ch.dataset.g; return lista(); }
+    const it = e.target.closest(".item"); if(it) return abrir(it.dataset.id, it.dataset.sec);
+    const ab = e.target.closest("#ficha [data-sec]"); if(ab) return trocarSec(ab.dataset.sec);
+  });
+  document.addEventListener("keydown", e => {
+    const naBusca = document.activeElement === $("busca");
+    if(e.key==="/" && !naBusca){ e.preventDefault(); $("busca").focus(); $("busca").select(); return; }
+    if(e.key==="Escape"){ if(naBusca && termo){ limpar(); } else if(atual){ fechar(); } else $("busca").blur(); return; }
+    if(e.key==="Enter" && naBusca){ const p = $("lista").querySelector(".item"); if(p && !atual){ abrir(p.dataset.id, p.dataset.sec); $("busca").blur(); } return; }
+    if(e.key==="Enter" && document.activeElement.classList.contains("item")) return abrir(document.activeElement.dataset.id, document.activeElement.dataset.sec);
+    if(atual && !naBusca && (e.key==="ArrowRight" || e.key==="ArrowLeft")){
+      const ids = S.map(s=>s.id).concat("tudo"); let i = ids.indexOf(tudo?"tudo":secAtual);
+      i = Math.min(ids.length-1, Math.max(0, i + (e.key==="ArrowRight"?1:-1))); trocarSec(ids[i]);
+    }
+  });
+  $("busca").addEventListener("input", e => {
+    termo = e.target.value; $("buscaBox").classList.toggle("tem", !!termo);
+    if(atual && termo) fechar(); else if(atual) desenhar(); else lista();
+  });
+  function limpar(){ $("busca").value = ""; termo = ""; $("buscaBox").classList.remove("tem"); atual ? desenhar() : lista(); }
+  $("limpar").addEventListener("click", () => { limpar(); $("busca").focus(); });
+  $("voltar").addEventListener("click", fechar);
+
+  /* altura do topo para as abas grudarem logo abaixo */
+  const ajustar = () => document.documentElement.style.setProperty("--h-topo", $("topo").offsetHeight + "px");
+  window.addEventListener("resize", ajustar); ajustar();
+
+  /* link direto: prescritor.html#litio/dose */
+  const [hid, hsec] = location.hash.slice(1).split("/");
+  if(hid) abrir(decodeURIComponent(hid), hsec); else lista();
+})();
+</script>
+</body>
+</html>
