@@ -53,6 +53,13 @@ textarea{min-height:78px;resize:vertical}
 .pq .esc{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .pq .esc button{font:700 13px/1.2 var(--f-body);min-height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--field);color:var(--ink);padding:6px 4px;cursor:pointer}
 .pq .esc button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.pfq{padding:14px 0;border-top:1px solid var(--line)}
+.pfq:first-child{border-top:0}
+.pfq p{margin:0 0 4px;font-size:15.5px;line-height:1.4;font-weight:700}
+.pfq small{display:block;margin:0 0 8px;font-size:13.5px;line-height:1.45;color:var(--soft)}
+.pfq .opts{display:grid;gap:6px}
+.pfq .opts button{font:500 14.5px/1.35 var(--f-body);min-height:46px;text-align:left;border-radius:12px;border:1.5px solid var(--line);background:var(--field);color:var(--ink);padding:9px 12px;cursor:pointer}
+.pfq .opts button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:700}
 .ok{text-align:center;padding:26px 16px}
 .ok svg{width:56px;height:56px;color:var(--ok)}
 .ok h2{font-size:24px;margin:8px 0}
@@ -113,6 +120,13 @@ textarea{min-height:78px;resize:vertical}
       <p class="sub">Nas <b>últimas 2 semanas</b>, com que frequência você foi incomodado(a) por estes problemas? Estas perguntas são para o próprio paciente.</p>
       <div id="phqFam" hidden class="info" style="margin-top:8px">Se o paciente não puder responder agora, deixe estas perguntas em branco.</div>
       <div id="phq"></div>
+    </div>
+
+    <div class="card" id="pfCard" hidden>
+      <h2>Como o paciente tem estado</h2>
+      <p class="sub">Responde <b>quem convive com o paciente</b> (familiar ou cuidador), pelo que viu <b>desde a última sessão de ECT</b>. Em cada pergunta, toque na frase que mais se parece com o que você observou.</p>
+      <div id="pfPac" hidden class="info" style="margin-top:8px">Estas perguntas são para quem convive com o paciente. Se não houver ninguém aí agora, deixe em branco.</div>
+      <div id="pf"></div>
     </div>
 
     <div class="card">
@@ -187,8 +201,28 @@ const QS = [
 ];
 const PHQ = ["Pouco interesse ou pouco prazer em fazer as coisas","Sentir-se para baixo, deprimido(a) ou sem esperança","Dificuldade para pegar no sono, acordar à noite ou dormir demais","Sentir-se cansado(a) ou com pouca energia","Falta de apetite ou comer demais","Sentir-se mal consigo mesmo(a), achar que é um fracasso ou que decepcionou a família","Dificuldade para se concentrar (ler, ver televisão)","Lentidão para se mexer ou falar, a ponto de outras pessoas notarem; ou o contrário, agitação","Pensar que seria melhor estar morto(a) ou em se machucar de alguma forma"];
 const PHQ_OP = ["Nenhuma vez","Vários dias","Mais da metade dos dias","Quase todos os dias"];
+/* Observação do familiar (link com q=pf): os 6 itens da PANSS-6 (Østergaard 2016: P1, P2, P3, N1, N4, N6) em linguagem leiga.
+   Cada frase corresponde a um ponto da âncora da PANSS (Kay 1987) e é enviada já nessa nota (1, 3, 4, 5 ou 6; o 2 “questionável”
+   e o 7 “extremo” ficam para o médico). É uma estimativa por informante, não a PANSS aplicada: o médico confere na sessão. */
+const PF_V = [1, 3, 4, 5, 6];
+const PF = [
+  ["Ideias estranhas ou falsas em que acredita com firmeza", "Por exemplo: que está sendo perseguido, vigiado, envenenado ou traído; que tem poderes ou uma missão; que a televisão ou as pessoas mandam recados para ele(a).",
+    ["Não notei nada disso", "Às vezes comenta alguma ideia assim, meio vaga; dá para mudar de assunto e não muda o que faz", "Fala dessas ideias com frequência ou com certeza, mas o dia a dia segue quase normal", "Essas ideias ocupam boa parte do dia e às vezes mudam o que faz (desconfia da família, evita lugares, recusa comida ou remédio)", "Essas ideias dominam: age por causa delas quase o tempo todo, ou de um jeito arriscado"]],
+  ["Fala confusa, difícil de acompanhar", "Muda de assunto sem ligação, perde o fio da conversa, responde coisas que não têm a ver com a pergunta.",
+    ["Fala normal, dá para entender", "Às vezes se enrola ou dá voltas, mas dá para entender", "Perde o fio com frequência; é preciso perguntar de novo", "Boa parte do que fala é difícil de entender", "Quase nada do que fala faz sentido"]],
+  ["Ouve vozes ou vê coisas que os outros não percebem", "Inclui falar ou rir sozinho como se respondesse a alguém, parar para escutar, tampar os ouvidos.",
+    ["Não notei nada disso", "Uma ou outra vez, rápido, e não pareceu se importar", "Acontece com frequência, mas segue com o que estava fazendo", "Acontece quase todo dia e atrapalha: fica assustado(a), discute com as vozes, para o que está fazendo", "Parece ouvir ou ver coisas quase o tempo todo, ou faz o que as vozes mandam"]],
+  ["Rosto e voz sem expressão", "Muda pouco a expressão do rosto, quase não sorri, voz sempre no mesmo tom, poucos gestos, olha pouco nos olhos.",
+    ["Expressão normal, como de costume", "Um pouco menos expressivo(a) que o normal", "Bem menos expressivo(a): rosto e voz pouco mudam", "Quase sem expressão na maior parte do tempo", "Rosto parado e voz sem emoção praticamente o tempo todo"]],
+  ["Isolamento por falta de vontade", "Fica no quarto ou na cama, não procura as pessoas, só participa quando chamam ou insistem.",
+    ["Convive normalmente", "Um pouco mais quieto(a) e na dele(a), mas participa quando chamam", "Fica bastante tempo sozinho(a); participa só se insistirem", "Quase não participa da vida da casa, mesmo quando chamam", "Isolado(a) praticamente o tempo todo; não se interessa por ninguém"]],
+  ["Conversa pouco, sem iniciativa", "Respostas curtas, só fala quando perguntam, a conversa não flui.",
+    ["Conversa normalmente", "Um pouco menos falante, mas a conversa flui", "Respostas curtas; é preciso puxar assunto", "Responde com uma ou duas palavras; quase nunca puxa assunto", "Quase não fala, mesmo quando perguntam"]]
+];
 const $ = id => document.getElementById(id);
 const P = new URLSearchParams(location.search);
+// q=pf (link da Ficha de ECT): no lugar do PHQ-9, o familiar responde os 6 itens da PANSS-6 em linguagem leiga; envia pf=<6 notas 1/3/4/5/6>
+const ESC = (P.get("q") || "").toLowerCase() === "pf" ? "pf" : "phq";
 const cod = (P.get("c") || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16);
 const sess = (P.get("s") || "").replace(/\D/g, "").slice(0, 3);
 const dia = /^\d{4}-\d\d-\d\d$/.test(P.get("d") || "") ? P.get("d") : "";
@@ -204,17 +238,22 @@ if (DEMO) {
 
 $("phq").innerHTML = PHQ.map((t, i) => `<div class="pq"><p>${i+1}. ${t}</p><div class="esc" data-phq="${i}">${PHQ_OP.map((o, v) => `<button type="button" data-v="${v}" aria-pressed="false">${o}</button>`).join("")}</div></div>`).join("");
 R.phq = Array(9).fill(null);
+$("pf").innerHTML = PF.map(([t, h, op], i) => `<div class="pfq"><p>${i+1}. ${t}</p><small>${h}</small><div class="opts" data-pf="${i}">${op.map((o, j) => `<button type="button" data-v="${PF_V[j]}" aria-pressed="false">${o}</button>`).join("")}</div></div>`).join("");
+R.pf = Array(PF.length).fill(null);
+if (ESC === "pf") { $("phqCard").hidden = true; $("pfCard").hidden = false; }
 $("qs").innerHTML = QS.map(([k, t]) => `<div class="q"><span>${t}</span><div class="yn" data-q="${k}"><button type="button" data-v="s" aria-pressed="false">Sim</button><button type="button" class="nao" data-v="n" aria-pressed="false">Não</button></div></div>`).join("");
 
 document.addEventListener("click", e => {
   const pb = e.target.closest(".esc button");
   if (pb) { const box = pb.parentElement; box.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === pb))); R.phq[+box.dataset.phq] = +pb.dataset.v; $("falta").hidden = true; riscoAgora($("avisoRisco")); return; }
+  const fb = e.target.closest(".opts button");
+  if (fb) { const box = fb.parentElement; box.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === fb))); R.pf[+box.dataset.pf] = +fb.dataset.v; $("falta").hidden = true; return; }
   const b = e.target.closest(".yn button, .opt button"); if (!b) return;
   const box = b.parentElement, v = b.dataset.v;
   box.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
   if (box.dataset.q) R.yn[box.dataset.q] = v;
   if (box.dataset.g) R[box.dataset.g] = v;
-  $("famBox").hidden = R.quem !== "f"; $("phqFam").hidden = R.quem !== "f";
+  $("famBox").hidden = R.quem !== "f"; $("phqFam").hidden = R.quem !== "f"; $("pfPac").hidden = R.quem !== "p";
   $("cxBox").hidden = !(R.cmp === "me" || R.cmp === "pi");
   $("tcBox").hidden = R.con !== "s";
   $("falta").hidden = true;
@@ -231,13 +270,15 @@ function riscoAgora(el){
 
 const limpa = (s, n) => encodeURIComponent(String(s || "").trim().replace(/[\n\r]+/g, " ").slice(0, n));
 $("send").onclick = async () => {
-  const phqFalta = R.phq.filter(v => v == null).length, phqParcial = phqFalta > 0 && phqFalta < 9;
-  const faltam = QS.filter(([k]) => !R.yn[k]).length + (R.yn.jj ? 0 : 1) + (R.quem === "p" || phqParcial ? phqFalta : 0);
-  if (!R.quem || faltam) { const f = $("falta"); f.hidden = false; f.textContent = !R.quem ? "Marque quem está respondendo." : `Falta responder ${faltam} pergunta${faltam > 1 ? "s" : ""}${phqFalta && (R.quem === "p" || phqParcial) ? " (inclusive do PHQ-9)" : ""}.`; return; }
+  /* a escala do link é obrigatória para quem ela foi feita (PHQ-9: o paciente; observação: o familiar) e, se começada, vai inteira */
+  const A = ESC === "pf" ? R.pf : R.phq, dono = ESC === "pf" ? "f" : "p";
+  const escFalta = A.filter(v => v == null).length, escParcial = escFalta > 0 && escFalta < A.length, exige = R.quem === dono || escParcial;
+  const faltam = QS.filter(([k]) => !R.yn[k]).length + (R.yn.jj ? 0 : 1) + (exige ? escFalta : 0);
+  if (!R.quem || faltam) { const f = $("falta"); f.hidden = false; f.textContent = !R.quem ? "Marque quem está respondendo." : `Falta responder ${faltam} pergunta${faltam > 1 ? "s" : ""}${escFalta && exige ? (ESC === "pf" ? " (inclusive de “Como o paciente tem estado”)" : " (inclusive do PHQ-9)") : ""}.`; return; }
   if (DEMO) { $("falta").hidden = false; $("falta").textContent = "Nada foi enviado: este é o modelo. Abra o link pessoal que a equipe mandou pelo WhatsApp (ele termina com ?c= e um código) e responda por lá."; $("modelo").scrollIntoView({ behavior:"smooth", block:"start" }); return; }
   const sim = Object.keys(R.yn).filter(k => k !== "jj" && R.yn[k] === "s"), nao = Object.keys(R.yn).filter(k => k !== "jj" && R.yn[k] === "n");
   const partes = ["v1", "e=prect", "s=" + sess, "d=" + dia, "qr=" + R.quem, "sim=" + sim.join(","), "nao=" + nao.join(","), "jj=" + R.yn.jj,
-    "phq=" + R.phq.map(v => v == null ? "-" : v).join(""), "ur=" + ($("ur").value || ""), "ul=" + ($("ul").value || ""), "cmp=" + (R.cmp || ""), "con=" + (R.con || ""),
+    ESC === "pf" ? "pf=" + R.pf.map(v => v == null ? "-" : v).join("") : "phq=" + R.phq.map(v => v == null ? "-" : v).join(""), "ur=" + ($("ur").value || ""), "ul=" + ($("ul").value || ""), "cmp=" + (R.cmp || ""), "con=" + (R.con || ""),
     "fam=" + limpa($("fam").value, 80), "ex=" + limpa($("expl").value, 600), "rm=" + limpa($("rm").value, 400), "al=" + limpa($("al").value, 120),
     "cx=" + limpa($("cx").value, 500), "tc=" + limpa($("tc").value, 500), "ts=" + Date.now()];
   const fd = new URLSearchParams(); fd.set(E_COD, cod); fd.set(E_RESP, partes.join(";"));
