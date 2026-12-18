@@ -9,7 +9,8 @@ conversa longa deixa cada rodada mais cara e uma pergunta pendente na sessão at
 3. roda `processar.js`, que usa o mesmo programa da planilha (`../vsaude-preconsulta.gs`):
    localiza o paciente no V Saúde (CPF; ou nome + nascimento), gera o PDF e anexa nos Arquivos;
 4. escreve o resultado na coluna D, "Status V Saúde";
-5. manda por e-mail os avisos (sinal de risco; paciente não encontrado).
+5. manda por e-mail os avisos (sinal de risco; paciente não encontrado) e, para cada DIVA-5 anexada,
+   o e-mail "DIVA-5 recebida · nome" com o resumo dos critérios (sem CPF).
 
 Só processa respostas a partir de 25/11/2026 que ainda não tenham ✅ ou ⛔ no status.
 Para não tentar mais uma linha, escreva ⛔ no começo do status.
