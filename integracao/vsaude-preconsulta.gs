@@ -102,6 +102,8 @@ function processarLinha_(linha, silencioso, adulto) {
     const pdf = HtmlService.createHtmlOutput(montarHtml(d)).getAs("application/pdf").setName(nomeArq);
     enviarArquivo_(p.id, nomeArq, pdf);
     status(`✅ Anexado em ${Utilities.formatDate(new Date(), "America/Sao_Paulo", "dd/MM HH:mm")} · ${p.sequentialNumber ? "paciente nº " + p.sequentialNumber + " · " : ""}localizado pelo ${loc.via}${loc.obs ? " · " + loc.obs : ""}`);
+    // DIVA-5: e-mail com o resumo a cada resposta anexada (a DIVA não tem alerta de risco).
+    if (d.roteiro === "DIVA-5") { try { avisarDiva_(d, nomeArq, quando, loc.via); } catch (e) {} }
   } catch (err) {
     status("⚠ Erro: " + String(err.message || err).slice(0, 180) + " · tentando de hora em hora");
     if (!silencioso) avisar_(null, String(err.message || err), linha, adulto);
@@ -377,6 +379,27 @@ function avisar_(d, motivo, linha, adulto) {
     `O que fazer: confira se o paciente está cadastrado no V Saúde com este CPF, ou com o mesmo nome e data de nascimento (corrija ou complete o cadastro). ` +
     `A planilha tenta de novo a cada hora e anexa sozinha quando encontrar.\n\n` +
     `Planilha: ${adulto ? "https://docs.google.com/spreadsheets/d/" + PLANILHA_ADULTO : ss_().getUrl()}`);
+}
+
+function avisarDiva_(d, nomeArq, quando, via) {
+  const para = Session.getEffectiveUser().getEmail(); if (!para) return;
+  const g = divaDados_(d), n = (xs, f) => xs.filter(x => x[f]).length;
+  const apres = (f, lim) => { const a = n(g.A, f) >= lim, h = n(g.H, f) >= lim;
+    return a && h ? "combinada" : a ? "predominantemente desatenta" : h ? "predominantemente hiperativa/impulsiva" : "abaixo do limiar"; };
+  const area = (c) => `${c.n}/5 áreas${c.quais && c.quais !== "nenhuma" ? " (" + c.quais + ")" : ""}`;
+  const extra = ((d.secoes.find(s => s.titulo === "Outras informações") || {}).texto || "").trim();
+  const recebida = Utilities.formatDate(ehData_(quando) ? quando : new Date(), "America/Sao_Paulo", "dd/MM/yyyy, HH:mm");
+  MailApp.sendEmail(para, `DIVA-5 recebida · ${d.nome || "(sem nome)"}`,
+    `DIVA-5 recebida em ${recebida} (localizado pelo ${via}` + (d.tempo ? `; preenchimento em ${d.tempo}` : "") +
+    (d.ident["Quem ajudou com a infância"] ? `; ajuda com a infância: ${d.ident["Quem ajudou com a infância"]}` : "") + ").\n" +
+    `PDF anexado nos Arquivos do paciente no V Saúde: "${nomeArq}".\n\n` +
+    `Resumo (autorrelato; não é diagnóstico)\n` +
+    `- Déficit de atenção: hoje ${n(g.A, "ad")}/9 (limiar ≥ 5) · infância ${n(g.A, "inf")}/9 (limiar ≥ 6)\n` +
+    `- Hiperatividade/impulsividade: hoje ${n(g.H, "ad")}/9 (limiar ≥ 5) · infância ${n(g.H, "inf")}/9 (limiar ≥ 6)\n` +
+    `- Apresentação pelo autorrelato: hoje ${apres("ad", 5)} · infância ${apres("inf", 6)}\n` +
+    `- Início antes dos 12 anos (critério B): ${g.B}\n` +
+    `- Prejuízo em 2 ou mais contextos (C/D): hoje ${area(g.Cad)} · infância ${area(g.Cinf)}\n` +
+    (extra ? `\nOutras informações do paciente: ${extra}\n` : ""));
 }
 
 // ===================== LEITURA DA RESPOSTA =====================
