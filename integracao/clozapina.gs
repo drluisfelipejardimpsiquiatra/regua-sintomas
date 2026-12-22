@@ -2,13 +2,14 @@
  * Minha clozapina · recebimento (Apps Script, app da Web)
  * -------------------------------------------------------
  * Recebe os envios do app do paciente (clozapina.html):
+ *   - devolve ao app o histórico de números do próprio código (tipo "historico"), para o gráfico;
  *   - guarda a foto/PDF do exame no Drive do médico (pasta "Clozapina · exames"), com o nome
  *     CZ_<código>_<data da coleta>_<tipo>_<hora>.jpg|pdf: sem nome nem CPF;
  *   - grava uma linha na planilha "Clozapina · registros" (aba Registros);
  *   - reclassifica o hemograma pelas regras (regras.gs = cópia de clozapina-regras.js), sem confiar no celular;
  *   - manda e-mail NA HORA ao médico quando há alarme (suspender, vigilância, queda importante, sintoma grave), 24 horas por dia.
  * Todo dia às 7h, lembretesDiarios() manda por e-mail a lista de hemogramas e exames atrasados ou para os próximos 3 dias.
- * A aba "Painel" (uma linha por paciente, urgentes no topo, minigráfico dos neutrófilos) é refeita a cada envio e às 7h;
+ * A aba "Painel" (uma linha por paciente, urgentes no topo, minigráficos de leucócitos e neutrófilos) é refeita a cada envio e às 7h;
  * para refazer na hora, rode atualizarPainel no editor.
  *
  * A rotina do Claude (integracao/nuvem/clozapina.js) lê esta planilha, confere a leitura dos números
@@ -37,6 +38,7 @@ function doPost(e) {
     const j = JSON.parse((e && e.postData && e.postData.contents) || "{}");
     const c = String(j.c || "").toUpperCase();
     if (!/^[A-Z0-9]{6,16}$/.test(c)) return json_({ ok: false, erro: "codigo" });
+    if (j.tipo === "historico") return json_(historico_(c));
     if (["hemograma", "exame", "registro"].indexOf(j.tipo) < 0) return json_({ ok: false, erro: "tipo" });
     const d = String(j.data || "");
     if (!/^\d{4}-\d\d-\d\d$/.test(d)) return json_({ ok: false, erro: "data" });
@@ -100,6 +102,27 @@ function doPost(e) {
   }
 }
 
+/**
+ * Histórico do próprio paciente, para o gráfico do app (sobrevive a troca de celular e limpeza do navegador).
+ * Só para código ativo na aba Pacientes. Devolve datas e números: nunca nome, ID, observações, sintomas ou link de laudo.
+ * Mesma data enviada mais de uma vez: vale o último envio.
+ */
+function historico_(c) {
+  const pac = paciente_(c);
+  if (!pac || !pac.ativo) return { ok: false, erro: "cadastro" };
+  const hemo = {}, regs = {}, exames = {};
+  planilha_().getSheetByName("Registros").getDataRange().getValues().slice(1).forEach((r) => {
+    if (String(r[1]).trim().toUpperCase() !== c) return;
+    let x; try { x = JSON.parse(r[4] || "{}"); } catch (e) { return; }
+    const d = iso_(r[3]);
+    if (r[2] === "hemograma") hemo[d] = { d: d, leuco: x.leuco, neutro: x.neutro, eosino: x.eosino, plaq: x.plaq, nivel: String(r[5]), conf: String(r[8] || "").charAt(0) === "⚠" };
+    else if (r[2] === "exame") { const l = exames[x.exame] = exames[x.exame] || []; if (l.indexOf(d) < 0) l.push(d); }
+    else if (r[2] === "registro" && x.peso) regs[d] = { d: d, kg: x.peso, cin: x.cintura };
+  });
+  const lista = (o) => Object.keys(o).sort().map((k) => o[k]);
+  return { ok: true, inicio: pac.inicio, hemo: lista(hemo), exames: exames, regs: lista(regs) };
+}
+
 function avisar_(c, pac, j, d, dados, alarme, arqId) {
   const quem = pac && pac.nome ? pac.nome : (j.n || "paciente") + " (código " + c + ", ainda sem cadastro na aba Pacientes)";
   const assunto = (alarme.nivel === "suspender" || alarme.nivel === "ps" ? "🔴 " : "🟠 ") + "Clozapina · " + alarme.titulo + " · " + quem;
@@ -147,7 +170,7 @@ function lembretesDiarios() {
 
 /* ---------- Painel: a central dos pacientes em uso de clozapina ---------- */
 const CAB_PAINEL = ["Situação", "Paciente", "Semana", "Ritmo do hemograma", "Último hemograma", "Leucócitos", "Neutrófilos",
-  "Neutrófilos (evolução)", "Próximo hemograma", "Sintomas (últimos 14 dias)", "Peso", "Outros exames pendentes", "Laudo", "V Saúde"];
+  "Leucócitos (evolução)", "Neutrófilos (evolução)", "Próximo hemograma", "Sintomas (últimos 14 dias)", "Peso", "Outros exames pendentes", "Laudo", "V Saúde"];
 function atualizarPainel() {
   const ss = planilha_(), hoje = Utilities.formatDate(new Date(), "America/Sao_Paulo", "yyyy-MM-dd");
   // separadores de fórmula conforme o idioma da planilha (pt-BR: ";" entre argumentos e "\" entre colunas de matriz)
@@ -187,11 +210,13 @@ function atualizarPainel() {
     else if (grav === "hoje" || (u && u.classe === "atencao")) { sit = "🟡 ATENÇÃO"; prio = 4; }
     else if (!u) { sit = "⚪ SEM EXAME"; prio = 5; }
     else { sit = "🟢 EM DIA"; prio = 6; }
-    const serie = hemos.slice(-12).map((h) => h.dados.neutro).filter((v) => v != null);
-    const spark = serie.length > 1 ? "=SPARKLINE({" + serie.join(COL) + "}" + SEP + '{"charttype"' + COL + '"line";"ymin"' + COL + '0;"color"' + COL + '"#656635";"linewidth"' + COL + "2})" : "";
+    const spark = (k, cor) => {
+      const serie = hemos.slice(-12).map((h) => h.dados[k]).filter((v) => v != null);
+      return serie.length > 1 ? "=SPARKLINE({" + serie.join(COL) + "}" + SEP + '{"charttype"' + COL + '"line";"ymin"' + COL + '0;"color"' + COL + '"' + cor + '";"linewidth"' + COL + "2})" : "";
+    };
     const prazo = CLOZ.brData(prox.data) + (prox.atrasoDias > 0 ? " · atrasado" : CLOZ.difDias(hoje, prox.data) <= 3 ? " · em " + Math.max(0, CLOZ.difDias(hoje, prox.data)) + "d" : "");
     return { prio: prio, nome: p.nome, linha: [sit, p.nome, sem, u && u.classe === "vigilancia" ? "2× por semana (vigilância)" : fase.replace(/ \(.*\)/, ""),
-      u ? CLOZ.brData(u.data) : "—", u ? u.dados.leuco : "", u ? u.dados.neutro : "", spark, prazo,
+      u ? CLOZ.brData(u.data) : "—", u ? u.dados.leuco : "", u ? u.dados.neutro : "", spark("leuco", "#83462D"), spark("neutro", "#656635"), prazo,
       (grav === "ps" ? "🔴 " : grav === "hoje" ? "🟠 " : "") + nomesSint.join("; "), peso, pend.join(", "),
       u && u.arq ? { link: "https://drive.google.com/file/d/" + u.arq + "/view", texto: "laudo" } : "",
       p.idVs ? { link: "https://app.vsaude.com.br/patient/" + p.idVs, texto: "abrir" } : ""] };
@@ -221,7 +246,7 @@ function atualizarPainel() {
     sh.getRange(3, 1).setValue("Nenhum paciente ativo na aba Pacientes.");
   }
   sh.setFrozenRows(2); sh.setFrozenColumns(2); sh.setRowHeights(3, Math.max(1, linhas.length), 42);
-  [150, 210, 70, 170, 120, 95, 95, 160, 150, 260, 170, 200, 70, 70].forEach((w, i) => sh.setColumnWidth(i + 1, w));
+  [150, 210, 70, 170, 120, 95, 95, 160, 160, 150, 260, 170, 200, 70, 70].forEach((w, i) => sh.setColumnWidth(i + 1, w));
   ss.setActiveSheet(sh); ss.moveActiveSheet(1);
 }
 

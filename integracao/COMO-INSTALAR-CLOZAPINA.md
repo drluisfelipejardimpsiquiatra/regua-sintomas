@@ -41,7 +41,7 @@ e outros exames do protocolo pendentes. Sem nada pendente, não chega e-mail.
 ## Painel (a central dos pacientes)
 A aba **Painel**, a primeira da planilha *Clozapina · registros*, tem uma linha por paciente ativo, com os urgentes no topo:
 🔴 SUSPENDER · 🔴 SINTOMA GRAVE · 🟠 VIGILÂNCIA · 🟠 ATRASADO · 🟡 ATENÇÃO · ⚪ SEM EXAME · 🟢 EM DIA.
-Colunas: semana de tratamento, ritmo do hemograma, último hemograma (leucócitos e neutrófilos), minigráfico dos neutrófilos,
+Colunas: semana de tratamento, ritmo do hemograma, último hemograma (leucócitos e neutrófilos), minigráficos dos leucócitos e dos neutrófilos,
 próximo hemograma, sintomas dos últimos 14 dias, peso e variação, outros exames pendentes, link do laudo e link do cadastro no V Saúde.
 Ela é refeita a cada exame recebido e todo dia às 7h. Para refazer na hora: no editor do script, rode **atualizarPainel**.
 Não escreva nada na aba Painel: ela é apagada e montada de novo a cada atualização.
@@ -52,6 +52,11 @@ Não escreva nada na aba Painel: ela é apagada e montada de novo a cada atualiz
 2. **Implantar → Gerenciar implantações** → lápis (editar) → *Versão*: **Nova versão** → **Implantar**. O endereço /exec continua o mesmo.
 3. Se a mudança trouxe função nova (como o Painel), rode-a uma vez pelo menu de funções (ex.: **atualizarPainel**).
 
+## Histórico e gráfico no app do paciente
+Cada hemograma recebido fica numa linha da aba **Registros**, e o app busca essa lista toda vez que é aberto: gráfico de leucócitos e neutrófilos
+e tabela com todos os exames. O celular guarda só uma cópia, para abrir sem internet. Para corrigir ou apagar um exame, mexa na linha da aba
+Registros: o app acompanha. Na mesma data de coleta, vale o último envio.
+
 ## Exames antigos
 O paciente pode mandar exames anteriores, em qualquer ordem: cada um entra na data da coleta e o gráfico fica em ordem.
 Exame com coleta há mais de 30 dias (ou mais de 14, quando já existe um mais novo) vai para o histórico **sem alarme** e sem a tela de suspensão.
@@ -59,6 +64,8 @@ Exame com coleta há mais de 30 dias (ou mais de 14, quando já existe um mais n
 ## Segurança e LGPD
 - Laudos e planilha ficam **no seu Google Drive**, na pasta privada *Clozapina · exames*.
 - O nome dos arquivos leva só o código pessoal (`CZ_ABCD2345_2026-11-28_hemograma_073012.pdf`), nunca nome ou CPF.
-- O endereço `/exec` aceita só JPEG ou PDF, com código e data válidos. Ele não devolve nada do Drive.
+- O endereço `/exec` aceita só JPEG ou PDF, com código e data válidos. Ele não devolve laudos nem nada do Drive.
+- Desde 22/12/2026, quem tem o link pessoal vê o **histórico de números** daquele código (datas, hemograma, peso), para o gráfico não se perder
+  quando o paciente troca de celular. Não saem nome, CPF, sintomas nem laudos. Só responde a código **ativo** na aba Pacientes.
 - O nome do paciente aparece apenas no e-mail para o senhor (tirado da aba Pacientes).
 - Para trocar o endereço (por exemplo, se vazar): nova implantação, arquivar a antiga e avisar o Claude.
