@@ -17,7 +17,7 @@
 /* Minha clozapina · app do paciente (link pessoal ?c=CÓDIGO&n=Nome&i=AAAA-MM-DD do início).
    Abas: Início (próximo exame, gráfico) · Enviar exame (foto/PDF + confirmação dos valores) · Peso e sintomas · Guia.
    Regras clínicas em clozapina-regras.js. Envio para o Apps Script do consultório (integracao/clozapina.gs);
-   o histórico do gráfico fica neste aparelho. */
+   o histórico (hemogramas, peso, exames) fica na planilha do consultório e é buscado a cada abertura; o aparelho guarda uma cópia. */
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-body);-webkit-font-smoothing:antialiased}
@@ -59,6 +59,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .st-normal{background:#E3EBE5;color:var(--ok)}
 .st-atencao,.st-vigilancia{background:#FBEFD9;color:#6B4A0E}
 .st-suspender{background:var(--alert-bg);color:var(--alert-ink);border:1px solid var(--alert-line)}
+.per{margin-top:10px}.per button{min-height:44px;padding:6px 12px;font-size:13.5px}
+#graf [data-d]{cursor:pointer}
+#tabHemo small{display:block;color:var(--soft);font-size:11.5px;font-weight:500}
 .pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:800}
 .kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
 .kpi{background:var(--brand-soft);border-radius:12px;padding:10px;text-align:center}
@@ -131,6 +134,22 @@ footer{text-align:center;color:var(--on-bg-soft);font-size:12px;margin-top:24px;
       </div>
     </div>
 
+    <div class="card" id="cardGraf">
+      <h2>Meus hemogramas</h2>
+      <p class="sub">Cada exame enviado fica guardado aqui, na data da coleta. Toque num ponto do gráfico para ver os valores.</p>
+      <div class="opts per" id="periodo" hidden>
+        <button type="button" data-v="90">3 meses</button>
+        <button type="button" data-v="183">6 meses</button>
+        <button type="button" data-v="365">1 ano</button>
+        <button type="button" data-v="0" class="on">Tudo</button>
+      </div>
+      <div id="graf" style="margin-top:8px"></div>
+      <div id="ponto" aria-live="polite"></div>
+      <table id="tabHemo"></table>
+      <button class="btn sec" id="verTodos" hidden></button>
+      <p class="sub" id="histStatus" style="margin-top:8px"></p>
+    </div>
+
     <div class="card">
       <h2>Lembretes no seu celular</h2>
       <p class="sub">Coloque as datas do hemograma na agenda do celular, com aviso na véspera. O lembrete já segue o ritmo do tratamento (semanal, quinzenal e depois mensal).</p>
@@ -138,14 +157,6 @@ footer{text-align:center;color:var(--on-bg-soft);font-size:12px;margin-top:24px;
       <details style="margin-top:10px"><summary class="sub" style="cursor:pointer;font-weight:700">Ter este app na tela do celular</summary>
         <p class="sub" style="margin-top:6px"><b>iPhone:</b> no Safari, toque em Compartilhar (quadrado com seta) → “Adicionar à Tela de Início”.<br><b>Android:</b> no Chrome, toque nos três pontinhos → “Adicionar à tela inicial”.<br>Abra sempre por esse ícone: o seu código pessoal já vai junto.</p>
       </details>
-    </div>
-
-    <div class="card" id="cardGraf" hidden>
-      <h2>Meus neutrófilos</h2>
-      <p class="sub">Os neutrófilos são as células de defesa que a clozapina pode, raramente, baixar. A faixa clara é a zona segura.</p>
-      <div id="graf" style="margin-top:8px"></div>
-      <table id="tabHemo"></table>
-      <p class="sub" style="margin-top:8px">O gráfico fica guardado neste celular. O Dr. Luis Felipe recebe todos os exames e o gráfico completo no prontuário.</p>
     </div>
 
     <div class="card">
@@ -297,6 +308,7 @@ footer{text-align:center;color:var(--on-bg-soft);font-size:12px;margin-top:24px;
     <h2 id="envTit">Recebido, obrigado!</h2>
     <div id="envStatus"></div>
     <p class="sub" id="envTxt" style="margin-top:10px"></p>
+    <button class="btn" id="verHist" hidden>Ver meu gráfico e histórico</button>
     <button class="btn" id="maisAntigo" hidden>Enviar outro exame antigo</button>
     <button class="btn sec" id="voltar">Voltar ao início</button>
   </div>
@@ -348,6 +360,8 @@ function demo() {
 function ler() { try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { return {}; } }
 function gravar() { if (DEMO) return; try { localStorage.setItem(KEY, JSON.stringify(H)); } catch (e) {} }
 let H = DEMO ? demo() : ler(); H.hemo = H.hemo || []; H.exames = H.exames || {}; H.regs = H.regs || [];
+const COR_LEUCO = "var(--cafe)";
+let HIST = !DEMO && CLOZ_URL && /^[A-Z0-9]{6,16}$/.test(cod) ? "buscando" : "local"; // de onde vem o histórico: buscando | ok (consultório) | local (só a cópia do aparelho)
 const inicioLink = DEMO ? CLOZ.somaDias(hoje, -63) : /^\d{4}-\d{2}-\d{2}$/.test(Q.get("i") || "") ? Q.get("i") : null;
 const inicio = () => inicioLink || H.inicio || null;
 
@@ -366,6 +380,7 @@ function aba(t) {
 }
 $("tabs").onclick = (e) => { const b = e.target.closest("button"); if (b) aba(b.dataset.t); };
 $("voltar").onclick = () => aba("inicio");
+$("verHist").onclick = () => { aba("inicio"); $("cardGraf").scrollIntoView({ block: "start" }); scrollBy(0, -70); };
 $("maisAntigo").onclick = () => { aba("exame"); $("dColeta").value = $("dColeta2").value = ""; };
 
 /* ---------- botões de escolha ---------- */
@@ -414,37 +429,94 @@ function renderInicio() {
 }
 $("inicioData").onchange = () => { const v = $("inicioData").value; if (v && v <= hoje) { H.inicio = v; gravar(); renderInicio(); } };
 
+let periodo = 0, todos = false;
+const brAno = (d) => brCurta(d) + "/" + d.slice(2, 4);
+grupo("periodo", false, () => { periodo = +escolha.periodo; $("ponto").innerHTML = ""; desenhaHemo(); });
+$("verTodos").onclick = () => { todos = !todos; desenhaHemo(); };
 function desenhaHemo() {
-  const r = H.hemo.slice().sort((a, b) => a.d < b.d ? -1 : 1).slice(-26);
-  $("cardGraf").hidden = !r.length; if (!r.length) return;
-  const W = 520, Hh = 220, pl = 44, pr = 12, pt = 14, pb = 26;
+  const tudo = H.hemo.slice().sort((a, b) => a.d < b.d ? -1 : 1), n = tudo.length;
+  $("histStatus").textContent = DEMO ? "" : HIST === "ok" ? `${n} hemograma${n === 1 ? "" : "s"} no histórico, guardado${n === 1 ? "" : "s"} com segurança no consultório. Se trocar de celular, é só abrir o mesmo link.`
+    : HIST === "buscando" ? "Buscando o seu histórico no consultório…" : n ? "Mostrando a cópia guardada neste celular. O Dr. Luis Felipe recebe os exames que você envia." : "";
+  $("periodo").hidden = n < 2 || CLOZ.difDias(tudo[0].d, tudo[n - 1].d) <= 90;
+  $("verTodos").hidden = n <= 6; $("verTodos").textContent = todos ? "Mostrar só os 6 últimos" : `Ver todos os ${n} hemogramas`;
+  if (!n) { $("graf").innerHTML = HIST === "buscando" ? "" : `<div class="info">O gráfico aparece aqui depois do primeiro hemograma enviado.</div>`; $("tabHemo").innerHTML = ""; return; }
+  $("tabHemo").innerHTML = `<tr><th>Coleta</th><th>Leucócitos</th><th>Neutrófilos</th><th>Situação</th></tr>` + tudo.slice(todos ? 0 : -6).reverse().map((p) =>
+    `<tr><td>${brAno(p.d)}${p.eosino != null || p.plaq != null ? `<small>${[p.eosino != null ? "eos. " + CLOZ.mil(p.eosino) : "", p.plaq != null ? "plaq. " + CLOZ.mil(p.plaq) : ""].filter(Boolean).join(" · ")}</small>` : ""}</td><td>${CLOZ.mil(p.leuco)}</td><td>${CLOZ.mil(p.neutro)}</td><td><span class="pill st-${p.nivel}">${CLOZ.NIVEL[p.nivel].rotulo}</span>${p.conf ? "<small>em conferência</small>" : ""}</td></tr>`).join("");
+  // o período conta para trás a partir do último exame
+  const r = periodo ? tudo.filter((p) => CLOZ.difDias(p.d, tudo[n - 1].d) <= periodo) : tudo;
+  const W = 520, Hh = 300, pl = 48, pr = 16, pt = 20, pb = 28;
   const vals = r.flatMap((x) => [x.neutro, x.leuco].filter((v) => v != null));
-  const hi = Math.max(5000, Math.ceil(Math.max(...vals) / 1000) * 1000), lo = 0;
-  const t0 = Date.parse(r[0].d), t1 = Date.parse(r[r.length - 1].d), span = Math.max(t1 - t0, 1);
-  const x = (d) => r.length === 1 ? pl + (W - pl - pr) / 2 : pl + (Date.parse(d) - t0) / span * (W - pl - pr);
-  const y = (v) => pt + (1 - (v - lo) / (hi - lo)) * (Hh - pt - pb);
+  const hi = Math.max(5000, Math.ceil((Math.max(...vals) + 300) / 1000) * 1000);
+  const passo = [1000, 2000, 5000, 10000, 20000].find((v) => hi / v <= 8);
+  const t0 = Date.parse(r[0].d), span = Math.max(Date.parse(r[r.length - 1].d) - t0, 1);
+  const x = (d) => r.length === 1 ? pl + (W - pl - pr) / 2 : pl + 8 + (Date.parse(d) - t0) / span * (W - pl - pr - 16);
+  const y = (v) => pt + (1 - v / hi) * (Hh - pt - pb);
   let g = `<rect x="${pl}" y="${y(1500)}" width="${W - pl - pr}" height="${y(0) - y(1500)}" fill="var(--alert-bg)"/>`
-    + `<rect x="${pl}" y="${y(2000)}" width="${W - pl - pr}" height="${y(1500) - y(2000)}" fill="#FBEFD9"/>`
-    + `<text x="${W - pr - 4}" y="${y(750) + 4}" text-anchor="end" style="fill:var(--bad-text);font-weight:700">abaixo de 1.500: suspender</text>`
-    + `<text x="${W - pr - 4}" y="${y(1750) + 4}" text-anchor="end" style="fill:#6B4A0E;font-weight:700">vigilância</text>`;
-  for (let v = 0; v <= hi; v += hi > 8000 ? 2000 : 1000) g += `<line x1="${pl}" x2="${W - pr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${pl - 6}" y="${y(v) + 4}" text-anchor="end">${v.toLocaleString("pt-BR")}</text>`;
+    + `<rect x="${pl}" y="${y(2000)}" width="${W - pl - pr}" height="${y(1500) - y(2000)}" fill="#FBEFD9"/>`;
+  for (let v = 0; v <= hi; v += passo) g += `<line x1="${pl}" x2="${W - pr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${pl - 6}" y="${y(v) + 4}" text-anchor="end">${v.toLocaleString("pt-BR")}</text>`;
+  g += `<line x1="${pl}" x2="${W - pr}" y1="${y(3500)}" y2="${y(3500)}" stroke="${COR_LEUCO}" stroke-width="1.5" stroke-dasharray="5 5"/>`;
   function linha(k, cor, larg) {
     const pts = r.filter((p) => p[k] != null).map((p) => [x(p.d), y(p[k]), p]);
     if (pts.length > 1) g += `<path d="${pts.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + "," + p[1].toFixed(1)).join("")}" fill="none" stroke="${cor}" stroke-width="${larg}" stroke-linejoin="round"/>`;
     return pts;
   }
-  linha("leuco", "var(--oliva-dourado)", 2);
-  const pn = linha("neutro", "var(--brand)", 3);
-  pn.forEach((p, i) => { g += `<circle cx="${p[0]}" cy="${p[1]}" r="${i === pn.length - 1 ? 6 : 4}" fill="${p[2].nivel === "suspender" ? "var(--bad)" : p[2].nivel === "vigilancia" ? "var(--mid)" : "var(--brand)"}"/>`; });
-  if (pn.length) { const l = pn[pn.length - 1]; g += `<text x="${l[0]}" y="${l[1] - 10}" text-anchor="${pn.length > 1 ? "end" : "middle"}" style="font-weight:800;fill:var(--ink)">${l[2].neutro.toLocaleString("pt-BR")}</text>`; }
+  const pl2 = linha("leuco", COR_LEUCO, 2.5), pn = linha("neutro", "var(--brand)", 3), raio = r.length > 40 ? 2.5 : 4;
+  pl2.forEach((p, i) => { g += `<circle cx="${p[0]}" cy="${p[1]}" r="${i === pl2.length - 1 ? 5.5 : raio}" fill="var(--card)" stroke="${COR_LEUCO}" stroke-width="2"/>`; });
+  pn.forEach((p, i) => { g += `<circle cx="${p[0]}" cy="${p[1]}" r="${i === pn.length - 1 ? 6 : raio}" fill="${p[2].nivel === "suspender" ? "var(--bad)" : p[2].nivel === "vigilancia" ? "var(--mid)" : "var(--brand)"}"/>`; });
+  [[pl2, "leuco"], [pn, "neutro"]].forEach(([ps, k]) => { const l = ps[ps.length - 1], a = ps[ps.length - 2], desce = a && a[1] < l[1]; if (l) g += `<text x="${l[0] + (ps.length > 1 ? 6 : 0)}" y="${l[1] + (desce ? 20 : -11)}" text-anchor="${ps.length > 1 ? "end" : "middle"}" style="font-size:14px;font-weight:800;fill:var(--ink);paint-order:stroke;stroke:var(--card);stroke-width:4px">${l[2][k].toLocaleString("pt-BR")}</text>`; });
   // datas no eixo: primeira, última e as do meio que não encostam nas vizinhas
+  const rot = CLOZ.difDias(r[0].d, r[r.length - 1].d) > 300 ? brAno : brCurta, folga = rot === brAno ? 74 : 56;
   let ultX = -99; const marcas = [];
-  r.forEach((p, i) => { const px = x(p.d); if (i === r.length - 1) { while (marcas.length && px - marcas[marcas.length - 1][0] < 44) marcas.pop(); marcas.push([px, p, "end"]); } else if (px - ultX >= 44) { marcas.push([px, p, i ? "middle" : "start"]); ultX = px; } });
-  marcas.forEach(([px, p, a]) => g += `<text x="${px}" y="${Hh - 8}" text-anchor="${a}">${brCurta(p.d)}</text>`);
-  $("graf").innerHTML = `<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Gráfico dos neutrófilos e leucócitos">${g}</svg>
-    <p class="sub" style="margin-top:4px"><b style="color:var(--brand)">━</b> neutrófilos &nbsp; <b style="color:var(--oliva-dourado)">━</b> leucócitos</p>`;
-  $("tabHemo").innerHTML = `<tr><th>Coleta</th><th>Leucócitos</th><th>Neutrófilos</th><th>Situação</th></tr>` + r.slice(-6).reverse().map((p) =>
-    `<tr><td>${brCurta(p.d)}</td><td>${CLOZ.mil(p.leuco)}</td><td>${CLOZ.mil(p.neutro)}</td><td><span class="pill st-${p.nivel}">${CLOZ.NIVEL[p.nivel].rotulo}</span></td></tr>`).join("");
+  r.forEach((p, i) => { const px = x(p.d); if (i === r.length - 1) { while (marcas.length && px - marcas[marcas.length - 1][0] < folga) marcas.pop(); marcas.push([px, p, r.length > 1 ? "end" : "middle"]); } else if (px - ultX >= folga) { marcas.push([px, p, i ? "middle" : "start"]); ultX = px; } });
+  marcas.forEach(([px, p, a]) => g += `<text x="${px}" y="${Hh - 8}" text-anchor="${a}">${rot(p.d)}</text>`);
+  // áreas de toque: uma coluna por exame, até o meio do caminho para o vizinho
+  r.forEach((p, i) => { const a = i ? (x(r[i - 1].d) + x(p.d)) / 2 : pl, b = i < r.length - 1 ? (x(p.d) + x(r[i + 1].d)) / 2 : W - pr; g += `<rect data-d="${p.d}" x="${a}" y="${pt}" width="${b - a}" height="${Hh - pt - pb}" fill="transparent"/>`; });
+  $("graf").innerHTML = `<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Gráfico dos leucócitos e neutrófilos por data de coleta">${g}</svg>
+    <p class="sub" style="margin-top:4px"><b style="color:${COR_LEUCO}">━○</b> leucócitos (tracejado: mínimo normal, 3.500)<br><b style="color:var(--brand)">━●</b> neutrófilos (faixa amarela: vigilância, 1.500 a 2.000; faixa rosada: abaixo de 1.500)</p>`;
+}
+$("graf").onclick = (e) => {
+  const d = e.target.dataset && e.target.dataset.d, p = d && H.hemo.find((h) => h.d === d); if (!p) return;
+  const a = hemoAntes(d), dif = (k) => a && a[k] != null && p[k] != null ? ` (${p[k] >= a[k] ? "+" : "−"}${CLOZ.mil(Math.abs(p[k] - a[k]))})` : "";
+  $("ponto").innerHTML = `<div class="info"><b>${CLOZ.brData(d)}</b> · ${CLOZ.NIVEL[p.nivel].rotulo}<br>Leucócitos <b>${CLOZ.mil(p.leuco)}</b>${dif("leuco")} · Neutrófilos <b>${CLOZ.mil(p.neutro)}</b>${dif("neutro")}${a ? `<br><small>Entre parênteses, a diferença para o exame de ${CLOZ.brData(a.d)}.</small>` : ""}</div>`;
+};
+
+/* ---------- histórico guardado no consultório ---------- */
+async function postar(payload) {
+  const r = await fetch(CLOZ_URL, { method: "POST", body: JSON.stringify({ ...payload, v: 1, c: cod, n: nome, i: inicio(), ts: Date.now() }) });
+  return r.json();
+}
+/* Junta a cópia do aparelho com o histórico do consultório. Vale o do consultório; o que só existe no aparelho é preservado
+   e devolvido em "faltam" para ser reenviado. srv = já confirmado pelo consultório: se sumiu de lá, foi o médico que apagou. */
+function juntar(local, srv, t0) {
+  const porData = {}, faltam = [];
+  srv.forEach((x) => { porData[x.d] = { ...x, srv: true }; });
+  local.forEach((x) => {
+    if ((x.env || 0) >= t0) porData[x.d] = x; // enviado enquanto a busca estava em curso
+    else if (x.pend || (!x.srv && !porData[x.d])) {
+      const s = porData[x.d];
+      if (s && s.leuco === x.leuco && s.neutro === x.neutro) return;
+      porData[x.d] = x; faltam.push(x);
+    }
+  });
+  return { hemo: Object.values(porData), faltam };
+}
+async function sincronizar() {
+  if (HIST !== "buscando") return;
+  const t0 = Date.now();
+  let j = null; try { j = await postar({ tipo: "historico" }); } catch (e) {}
+  if (!j || !j.ok || !Array.isArray(j.hemo)) { HIST = "local"; desenhaHemo(); return; }
+  const m = juntar(H.hemo, j.hemo.filter((x) => CLOZ.NIVEL[x.nivel]), t0);
+  H.hemo = m.hemo;
+  Object.keys(j.exames || {}).forEach((k) => { H.exames[k] = [...new Set([...(H.exames[k] || []), ...j.exames[k]])]; });
+  const datas = new Set(H.regs.map((x) => x.d)); H.regs = H.regs.concat((j.regs || []).filter((x) => !datas.has(x.d)));
+  if (j.inicio && !H.inicio) H.inicio = j.inicio;
+  HIST = m.faltam.length ? "local" : "ok"; gravar(); renderInicio(); desenhaPeso(); previa();
+  // números que não chegaram ao consultório numa tentativa anterior: envia agora
+  for (const x of m.faltam) {
+    try { const r = await postar({ tipo: "hemograma", data: x.d, valores: { leuco: x.leuco, neutro: x.neutro, eosino: x.eosino, plaq: x.plaq }, leitura: x.leitura || "manual", arquivo: null });
+      if (!r.ok) return; x.srv = true; delete x.pend; } catch (e) { return; }
+  }
+  if (m.faltam.length) { HIST = "ok"; gravar(); desenhaHemo(); }
 }
 
 /* ---------- lembretes na agenda do celular (.ics) ---------- */
@@ -606,12 +678,10 @@ function previa() {
 
 async function enviar(payload, resumoForm) {
   if (DEMO) { await new Promise((ok) => setTimeout(ok, 400)); return { arquivoGuardado: true }; }
-  payload.v = 1; payload.c = cod; payload.n = nome; payload.i = inicio(); payload.ts = Date.now();
   if (CLOZ_URL) {
     try {
-      const r = await fetch(CLOZ_URL, { method: "POST", body: JSON.stringify(payload) });
-      const j = await r.json();
-      if (j.ok) return { arquivoGuardado: !!payload.arquivo };
+      const j = await postar(payload);
+      if (j.ok) return { arquivoGuardado: !!payload.arquivo, recebido: true };
     } catch (e) {}
     // se o recebimento falhar, os números não se perdem: seguem pelo formulário (e o app pede o laudo pelo WhatsApp)
   }
@@ -644,7 +714,7 @@ $("enviaExame").onclick = async () => {
   btn.disabled = true; btn.textContent = "Enviando…";
   try {
     const r = await enviar(payload, resumo);
-    if (t === "hemo") { H.hemo = H.hemo.filter((x) => x.d !== d).concat({ d, ...payload.valores, nivel: cls.nivel }); }
+    if (t === "hemo") { H.hemo = H.hemo.filter((x) => x.d !== d).concat({ d, ...payload.valores, nivel: cls.nivel, leitura, env: Date.now(), ...(r.recebido ? { srv: true } : { pend: true }) }); }
     else { H.exames[t] = [...new Set([...(H.exames[t] || []), d])]; }
     gravar();
     concluido(t === "hemo" ? cls : null, r.arquivoGuardado || !arquivo, t !== "hemo" && CLOZ.difDias(d, hoje) > 30);
@@ -670,7 +740,8 @@ function concluido(cls, arquivoOk, exameAntigo) {
     $("envStatus").innerHTML = "";
     txt = `Exame antigo guardado no histórico, na data da coleta${cls ? ` (resultado na época: <b>${cls.rotulo}</b>)` : ""}. O gráfico já está em ordem. Próximo hemograma: até <b>${CLOZ.brData(p.data)}</b>.`;
   }
-  $("maisAntigo").hidden = !antigo;
+  $("maisAntigo").hidden = !antigo; $("verHist").hidden = !cls;
+  if (cls) txt = `<b>Hemograma guardado no seu histórico</b> (${H.hemo.length} no total).<br>` + txt;
   if (!arquivoOk) txt += `<br><br><b>Mande também a foto ou o PDF do exame pelo WhatsApp do consultório</b>, para ir ao seu prontuário.`;
   $("envTxt").innerHTML = txt;
   if (cls && cls.nivel === "suspender" && !cls.antigo) critico("Não tome a próxima dose de clozapina", `<p>${cls.motivos.map(esc).join("<br>")}</p><p><b>Não tome a próxima dose até falar com o Dr. Luis Felipe.</b> Mande mensagem ou ligue agora para o consultório. O médico já foi avisado.</p><p>Se tiver <b>febre, dor de garganta, feridas na boca</b> ou se sentir mal, vá ao <b>pronto-socorro</b> e diga que usa clozapina e que o exame veio baixo. Leve este exame.</p><p>Às vezes o valor baixo é só do momento e volta ao normal. Mas só o médico pode decidir quando voltar a tomar.</p>`);
@@ -730,6 +801,7 @@ $("enviaReg").onclick = async () => {
     H.regs = H.regs.filter((x) => x.d !== d).concat({ d, kg, cin }); gravar(); desenhaPeso();
     ["inicio", "exame", "diario", "guia"].forEach((x) => $("t-" + x).hidden = true);
     document.querySelectorAll("#tabs button").forEach((b) => b.setAttribute("aria-selected", "false"));
+    $("verHist").hidden = $("maisAntigo").hidden = true;
     $("enviado").hidden = false; scrollTo(0, 0); $("envStatus").innerHTML = "";
     $("envTxt").innerHTML = grav === "consulta" ? "Registro enviado. Esses efeitos são conhecidos e têm tratamento: o Dr. Luis Felipe vai ver e conversar com você na próxima consulta (ou antes, se precisar). Veja também o Guia." : grav ? "Registro enviado e o Dr. Luis Felipe foi avisado." : "Registro enviado. Obrigado!";
     if (grav === "ps") critico("Procure atendimento hoje", `<p>Você marcou: <b>${ids.map(CLOZ.sintoma).filter((s) => s && s.nivel === "ps").map((s) => esc(s.nome)).join("; ") || "sinais importantes"}</b>.</p><p>Vá ao <b>pronto-socorro</b> hoje e diga que usa <b>clozapina</b>. Peça hemograma e, se tiver dor no peito ou falta de ar, eletrocardiograma e troponina.</p><p>Avise também o consultório pelo botão abaixo.</p>`);
@@ -867,7 +939,7 @@ cap(12, "Perguntas frequentes", `
 ].join("");
 
 /* ---------- início ---------- */
-renderInicio(); desenhaPeso();
+renderInicio(); desenhaPeso(); sincronizar();
 if (Q.get("aba")) aba(Q.get("aba"));
 </script>
 </body>
