@@ -65,10 +65,18 @@ var CLOZ = (function () {
     return { nome: "Mensal (manutenção)", dias: 30, semana: sem };
   }
 
-  /** Próximo hemograma. ultimo = { data, nivel }. Em vigilância: a cada 3 dias; em suspensão: diário até falar com o médico. */
-  function proximoHemograma(inicio, ultimo, hoje) {
+  /** Data do cadastro no app, tirada da Observação da aba Pacientes ("link de 01/12/2026 · …"). null se não houver. */
+  function dataCadastro(obs) { var m = String(obs || "").match(/link de (\d{1,2})\/(\d{1,2})\/(\d{4})/i); return m ? m[3] + "-" + ("0" + m[2]).slice(-2) + "-" + ("0" + m[1]).slice(-2) : null; }
+
+  /** Próximo hemograma. ultimo = { data, nivel }. Em vigilância: a cada 3 dias; em suspensão: diário até falar com o médico.
+   *  Sem nenhum exame: com "cadastro" (AAAA-MM-DD), o atraso conta desde o cadastro no app, ou desde o início da clozapina se for depois (23/12/2026).
+   *  O app do paciente não passa "cadastro": lá o primeiro exame aparece como "hoje", sem atraso. */
+  function proximoHemograma(inicio, ultimo, hoje, cadastro) {
     hoje = hoje || iso(new Date());
-    if (!ultimo) return { data: inicio && inicio > hoje ? inicio : hoje, motivo: "Hemograma inicial", atrasoDias: 0 };
+    if (!ultimo) {
+      var desde = inicio && inicio > hoje ? inicio : cadastro ? (inicio && inicio > cadastro ? inicio : cadastro) : hoje;
+      return { data: desde, motivo: "Hemograma inicial", atrasoDias: Math.max(0, difDias(desde, hoje)) };
+    }
     var f = fase(inicio, ultimo.data), dias = f.dias, motivo = f.nome;
     if (ultimo.nivel === "vigilancia") { dias = 3; motivo = "Vigilância: 2 vezes por semana"; }
     if (ultimo.nivel === "suspender") { dias = 1; motivo = "Suspensão: diário, conforme orientação do médico"; }
@@ -267,7 +275,7 @@ var CLOZ = (function () {
   }
 
   return { LIMIAR: LIMIAR, NIVEL: NIVEL, EXAMES: EXAMES, SINTOMAS: SINTOMAS, exame: exame, sintoma: sintoma,
-    classificar: classificar, fase: fase, proximoHemograma: proximoHemograma, agendaExames: agendaExames,
+    classificar: classificar, fase: fase, dataCadastro: dataCadastro, proximoHemograma: proximoHemograma, agendaExames: agendaExames,
     gravidadeSintomas: gravidadeSintomas, lerLaudo: lerLaudo, normalizarOcr: normalizarOcr, iso: iso, somaDias: somaDias, difDias: difDias, brData: brData, mil: mil };
 })();
 if (typeof module !== "undefined" && module.exports) module.exports = CLOZ;

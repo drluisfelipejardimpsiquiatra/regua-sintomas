@@ -34,7 +34,7 @@ const isoDe = (v) => { const s = String(v || ""); const m = s.match(/^(\d{4}-\d{
 const regs = (ent.registros || []).slice(1).map((r, i) => ({ linha: i + 2, recebido: r[0], codigo: String(r[1] || "").trim().toUpperCase(), tipo: r[2], data: isoDe(r[3]),
   dados: (() => { try { return JSON.parse(r[4] || "{}"); } catch (e) { return {}; } })(), classe: String(r[5] || ""), arquivo: String(r[6] || ""), status: String(r[7] || ""), conf: String(r[8] || "") }))
   .filter((r) => r.codigo && r.data);
-const pacientes = (ent.pacientes || []).slice(1).filter((r) => r[0]).map((r) => ({ codigo: String(r[0]).trim().toUpperCase(), id: String(r[1] || "").trim(), nome: String(r[2] || ""), inicio: isoDe(r[3]), ativo: !/^n/i.test(String(r[4] || "sim")) }));
+const pacientes = (ent.pacientes || []).slice(1).filter((r) => r[0]).map((r) => ({ codigo: String(r[0]).trim().toUpperCase(), id: String(r[1] || "").trim(), nome: String(r[2] || ""), inicio: isoDe(r[3]), ativo: !/^n/i.test(String(r[4] || "sim")), cadastro: CLOZ.dataCadastro(r[5]) || isoDe(r[3]) }));
 const saida = { status: {}, anexos: [], alertas: [], atrasados: [], semCadastro: [] };
 
 function enviar(id, nome, arquivo, mime) {
@@ -79,7 +79,7 @@ function relatorio(pac, meus) {
   const ex = meus.filter((r) => r.tipo === "exame").sort((a, b) => a.data < b.data ? -1 : 1);
   const rg = meus.filter((r) => r.tipo === "registro").sort((a, b) => a.data < b.data ? -1 : 1);
   const ult = h[h.length - 1];
-  const prox = CLOZ.proximoHemograma(pac.inicio, ult ? { data: ult.data, nivel: ult.nivel } : null, HOJE);
+  const prox = CLOZ.proximoHemograma(pac.inicio, ult ? { data: ult.data, nivel: ult.nivel } : null, HOJE, pac.cadastro);
   const feitos = {}; ex.forEach((r) => (feitos[r.dados.exame] = feitos[r.dados.exame] || []).push(r.data));
   const agenda = CLOZ.agendaExames(pac.inicio, feitos, HOJE);
   const sem = pac.inicio ? Math.floor(CLOZ.difDias(pac.inicio, HOJE) / 7) + 1 : null;
@@ -158,7 +158,7 @@ for (const codigo of Object.keys(porCodigo)) {
 for (const pac of pacientes.filter((p) => p.ativo)) {
   const meus = porCodigo[pac.codigo] || [];
   const h = meus.filter((r) => r.tipo === "hemograma").sort((a, b) => a.data < b.data ? -1 : 1), u = h[h.length - 1];
-  const prox = CLOZ.proximoHemograma(pac.inicio, u ? { data: u.data, nivel: u.classe } : null, HOJE);
+  const prox = CLOZ.proximoHemograma(pac.inicio, u ? { data: u.data, nivel: u.classe } : null, HOJE, pac.cadastro);
   if (prox.atrasoDias > 0) saida.atrasados.push({ paciente: pac.nome, previsto: prox.data, atrasoDias: prox.atrasoDias, ritmo: prox.motivo, ultimo: u ? u.data : null });
 }
 fs.writeFileSync(SAIDA, JSON.stringify(saida, null, 2));

@@ -41,6 +41,8 @@ e outros exames do protocolo pendentes. Sem nada pendente, não chega e-mail.
 ## Painel (a central dos pacientes)
 A aba **Painel**, a primeira da planilha *Clozapina · registros*, tem uma linha por paciente ativo, com os urgentes no topo:
 🔴 SUSPENDER · 🔴 SINTOMA GRAVE · 🟠 VIGILÂNCIA · 🟠 ATRASADO · 🟡 ATENÇÃO · ⚪ SEM EXAME · 🟢 EM DIA.
+Quem ainda não enviou nenhum hemograma aparece como 🟠 SEM EXAME, com os dias contados desde o cadastro: a data de "link de dd/mm/aaaa" na coluna
+*Observação* da aba Pacientes (não apague esse trecho). Sem essa data, conta desde o início da clozapina.
 Colunas: semana de tratamento, ritmo do hemograma, último hemograma (leucócitos e neutrófilos), minigráficos dos leucócitos e dos neutrófilos,
 próximo hemograma, sintomas dos últimos 14 dias, peso e variação, outros exames pendentes, link do laudo e link do cadastro no V Saúde.
 Ela é refeita a cada exame recebido e todo dia às 7h. Para refazer na hora: no editor do script, rode **atualizarPainel**.

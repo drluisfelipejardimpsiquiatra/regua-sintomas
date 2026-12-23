@@ -150,7 +150,7 @@ function lembretesDiarios() {
   pacientes_().filter((p) => p.ativo).forEach((p) => {
     const meus = regs.filter((r) => String(r[1]).toUpperCase() === p.codigo);
     const hemos = meus.filter((r) => r[2] === "hemograma").map((r) => ({ data: iso_(r[3]), nivel: String(r[5]) })).sort((a, b) => a.data < b.data ? -1 : 1);
-    const prox = CLOZ.proximoHemograma(p.inicio, hemos[hemos.length - 1] || null, hoje);
+    const prox = CLOZ.proximoHemograma(p.inicio, hemos[hemos.length - 1] || null, hoje, p.cadastro);
     const lin = p.nome + " · " + prox.motivo + " · último " + (hemos.length ? CLOZ.brData(hemos[hemos.length - 1].data) + " (" + hemos[hemos.length - 1].nivel + ")" : "nenhum");
     if (prox.atrasoDias > 0) atrasados.push("• " + lin + " · ATRASADO " + prox.atrasoDias + " dia(s)");
     else if (CLOZ.difDias(hoje, prox.data) <= 3) proximos.push("• " + lin + " · até " + CLOZ.brData(prox.data));
@@ -184,7 +184,7 @@ function atualizarPainel() {
     const meus = regs.filter((r) => r.codigo === p.codigo);
     const hemos = meus.filter((r) => r.tipo === "hemograma").sort((a, b) => a.data < b.data ? -1 : 1);
     const u = hemos[hemos.length - 1] || null;
-    const prox = CLOZ.proximoHemograma(p.inicio, u ? { data: u.data, nivel: u.classe } : null, hoje);
+    const prox = CLOZ.proximoHemograma(p.inicio, u ? { data: u.data, nivel: u.classe } : null, hoje, p.cadastro);
     const sem = p.inicio ? Math.floor(CLOZ.difDias(p.inicio, hoje) / 7) + 1 : "";
     const fase = p.inicio ? CLOZ.fase(p.inicio, hoje).nome : "início não informado";
     // sintomas dos últimos 14 dias, do mais grave
@@ -206,7 +206,7 @@ function atualizarPainel() {
     if (u && u.classe === "suspender" && !u.dados.antigo) { sit = "🔴 SUSPENDER"; prio = 0; }
     else if (grav === "ps") { sit = "🔴 SINTOMA GRAVE"; prio = 1; }
     else if (u && u.classe === "vigilancia" && !u.dados.antigo) { sit = "🟠 VIGILÂNCIA"; prio = 2; }
-    else if (prox.atrasoDias > 0) { sit = "🟠 ATRASADO " + prox.atrasoDias + "d"; prio = 3; }
+    else if (prox.atrasoDias > 0) { sit = (u ? "🟠 ATRASADO " : "🟠 SEM EXAME ") + prox.atrasoDias + "d"; prio = 3; }
     else if (grav === "hoje" || (u && u.classe === "atencao")) { sit = "🟡 ATENÇÃO"; prio = 4; }
     else if (!u) { sit = "⚪ SEM EXAME"; prio = 5; }
     else { sit = "🟢 EM DIA"; prio = 6; }
@@ -265,7 +265,9 @@ function pacientes_() {
   const sh = planilha_().getSheetByName("Pacientes");
   return sh.getDataRange().getValues().slice(1).filter((r) => r[0]).map((r) => ({
     codigo: String(r[0]).trim().toUpperCase(), idVs: String(r[1] || ""), nome: String(r[2] || ""), inicio: r[3] ? iso_(r[3]) : null,
-    ativo: !/^n/i.test(String(r[4] || "sim")) }));
+    ativo: !/^n/i.test(String(r[4] || "sim")),
+    // sem a data do link na Observação, conta desde o início da clozapina
+    cadastro: CLOZ.dataCadastro(r[5]) || (r[3] ? iso_(r[3]) : null) }));
 }
 function paciente_(c) { return pacientes_().filter((p) => p.codigo === c)[0] || null; }
 function iso_(v) { return v instanceof Date ? Utilities.formatDate(v, "America/Sao_Paulo", "yyyy-MM-dd") : String(v).slice(0, 10); }
